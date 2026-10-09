@@ -42,7 +42,6 @@ import org.thoughtcrime.securesms.conversation.mutiselect.Multiselectable
 import org.thoughtcrime.securesms.conversation.v2.computed.FormattedDate
 import org.thoughtcrime.securesms.conversation.v2.data.ConversationMessageElement
 import org.thoughtcrime.securesms.database.model.MessageRecord
-import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -80,10 +79,6 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
 
     private val footerCorners = Projection.Corners(18f.dp)
     private val transparentChatColors = ChatColors.forColor(ChatColors.Id.NotSet, Color.TRANSPARENT)
-
-    /** Inner padding of a tag chip, in dp. */
-    const val TAG_CHIP_PADDING_HORIZONTAL_DP = 8f
-    const val TAG_CHIP_PADDING_VERTICAL_DP = 3f
   }
 
   private var messageId: Long = Long.MAX_VALUE
@@ -103,8 +98,7 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     binding.deliveryStatus,
     binding.footerBackground,
     binding.footerPinned,
-    binding.footerStarred,
-    binding.footerTags
+    binding.footerStarred
   )
 
   override val reactionsView: View = binding.reactions
@@ -272,7 +266,6 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     presentFooterBackground()
     presentFooterPinned()
     presentFooterStarred()
-    presentFooterTags()
     presentStarredSource()
     presentFooterExpiry()
     presentFooterEndPadding()
@@ -547,50 +540,6 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     val starred = binding.footerStarred
     starred.setColorFilter(themeDelegate.getFooterForegroundColor(conversationMessage), PorterDuff.Mode.SRC_IN)
     starred.visible = conversationMessage.messageRecord.isStarred
-  }
-
-  /**
-   * Renders the locally-created tags applied to this message as colored chips. Local-only feature.
-   */
-  private fun presentFooterTags() {
-    val tagsView = binding.footerTags
-    val tags = conversationMessage.tags
-
-    if (tags.isEmpty()) {
-      tagsView.visible = false
-      tagsView.text = null
-      return
-    }
-
-    val density = context.resources.displayMetrics.density
-    val paddingHorizontal = TAG_CHIP_PADDING_HORIZONTAL_DP * density
-    val paddingVertical = TAG_CHIP_PADDING_VERTICAL_DP * density
-
-    val chips = SpannableStringBuilder()
-
-    for ((index, tag) in tags.withIndex()) {
-      if (index > 0) {
-        chips.append(" ")
-      }
-
-      val start = chips.length
-      chips.append(tag.name)
-      chips.setSpan(
-        MessageTagChipSpan(
-          background = tag.color,
-          foreground = MessageTag.contentColorOn(tag.color),
-          paddingHorizontal = paddingHorizontal,
-          paddingVertical = paddingVertical
-        ),
-        start,
-        chips.length,
-        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-      )
-    }
-
-    tagsView.text = chips
-    tagsView.contentDescription = context.getString(R.string.message_tags__tag_indicator, tags.joinToString(", ") { it.name })
-    tagsView.visible = true
   }
 
   private fun presentStarredSource() {

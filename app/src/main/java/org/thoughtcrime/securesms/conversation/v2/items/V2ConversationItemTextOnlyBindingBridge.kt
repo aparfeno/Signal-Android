@@ -45,7 +45,6 @@ data class V2ConversationItemTextOnlyBindingBridge(
   val isIncoming: Boolean,
   val footerPinned: ImageView,
   val footerStarred: ImageView,
-  val footerTags: TextView,
   val starredSource: TextView?,
   val starredSourceWrapper: View?,
   val starredSourceAvatar: AvatarImageView?
@@ -73,7 +72,6 @@ fun V2ConversationItemTextOnlyIncomingBinding.bridge(): V2ConversationItemTextOn
     isIncoming = true,
     footerPinned = conversationItemFooterPinned,
     footerStarred = conversationItemFooterStarred,
-    footerTags = conversationItemFooterTags,
     starredSource = conversationItemStarredSource,
     starredSourceWrapper = conversationItemStarredSourceWrapper,
     starredSourceAvatar = conversationItemStarredSourceAvatar
@@ -102,7 +100,6 @@ fun V2ConversationItemTextOnlyOutgoingBinding.bridge(): V2ConversationItemTextOn
     isIncoming = false,
     footerPinned = conversationItemFooterPinned,
     footerStarred = conversationItemFooterStarred,
-    footerTags = conversationItemFooterTags,
     starredSource = null,
     starredSourceWrapper = null,
     starredSourceAvatar = null

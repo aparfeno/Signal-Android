@@ -46,7 +46,6 @@ fun V2ConversationItemMediaIncomingBinding.bridge(): V2ConversationItemMediaBind
     isIncoming = true,
     footerPinned = conversationItemFooterPinned,
     footerStarred = conversationItemFooterStarred,
-    footerTags = conversationItemFooterTags,
     starredSource = conversationItemStarredSource,
     starredSourceWrapper = conversationItemStarredSourceWrapper,
     starredSourceAvatar = conversationItemStarredSourceAvatar
@@ -82,7 +81,6 @@ fun V2ConversationItemMediaOutgoingBinding.bridge(): V2ConversationItemMediaBind
     isIncoming = false,
     footerPinned = conversationItemFooterPinned,
     footerStarred = conversationItemFooterStarred,
-    footerTags = conversationItemFooterTags,
     starredSource = null,
     starredSourceWrapper = null,
     starredSourceAvatar = null
