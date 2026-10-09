@@ -102,8 +102,15 @@ class V2FooterPositionDelegate private constructor(
     val lastLineWidth = body.lastLineWidth
     val footerWidth = getFooterWidth()
 
-    if (footerViews.all { !it.visible }) {
+    if (footerViews.all { !it.visible } && !footerTags.visible) {
       return false
+    }
+
+    // The tags span the bubble instead of sitting at the end of the text, so they always take a row
+    // of their own. Tucking them into the body would draw them straight over the message.
+    if (footerTags.visible) {
+      displayUnderneathBody()
+      return true
     }
 
     if (body.isJumbomoji || BidiUtil.hasMixedTextDirection(body.text)) {
@@ -205,9 +212,10 @@ class V2FooterPositionDelegate private constructor(
    * footer's own line when they run to more than one line.
    */
   private fun footerRowHeight(): Int {
+    val footerHeight = footerViews.filter { it.visible }.maxOfOrNull { it.measuredHeight } ?: 0
     val tagsHeight = if (footerTags.visible) footerTags.measuredHeight else 0
 
-    return max(footerViews.first().measuredHeight, tagsHeight)
+    return max(footerHeight, tagsHeight)
   }
 
   /**
