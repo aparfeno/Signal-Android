@@ -218,6 +218,21 @@ class ConversationViewModel(
   private val internalPinnedMessages = MutableStateFlow<List<ConversationMessage>>(emptyList())
   val pinnedMessages: StateFlow<List<ConversationMessage>> = internalPinnedMessages
 
+  /**
+   * When non-null, the conversation is restricted to messages carrying this locally-created tag.
+   * Local-only feature; never synced.
+   */
+  private val internalTagFilter = MutableStateFlow<String?>(null)
+  val tagFilter: StateFlow<String?> = internalTagFilter
+
+  /**
+   * Every locally-created tag, kept warm so the long press menu can offer them without an async
+   * lookup while it is opening. Refresh with [refreshAllTags]. Local-only feature.
+   */
+  private val internalAllTags = MutableStateFlow<List<String>>(emptyList())
+  val allTagsSnapshot: List<String>
+    get() = internalAllTags.value
+
   private val _plaintextExportState = MutableStateFlow<PlaintextExportState>(PlaintextExportState.None)
   val plaintextExportState: StateFlow<PlaintextExportState> = _plaintextExportState
 
@@ -247,7 +262,7 @@ class ConversationViewModel(
 
     disposables += chatColors.update(chatColorsDataObservable.toFlowable(BackpressureStrategy.LATEST)) { c, _ -> c }
 
-    disposables += repository.getConversationThreadState(threadId, requestedStartingPosition)
+    disposables += repository.getConversationThreadState(threadId, requestedStartingPosition, { internalTagFilter.value })
       .subscribeOn(Schedulers.io())
       .subscribeBy(onSuccess = {
         pagingController.set(it.items.controller)
@@ -376,6 +391,8 @@ class ConversationViewModel(
         override fun onError(e: Throwable) = Unit
         override fun onComplete() = Unit
       })
+
+    refreshAllTags()
   }
 
   fun onAvatarDownloadFailed() {
@@ -431,6 +448,102 @@ class ConversationViewModel(
     return repository
       .setMessagesStarred(messageIds, starred)
       .observeOn(AndroidSchedulers.mainThread())
+  }
+
+  /**
+   * Restricts the conversation thread to messages carrying [tag]. Pass null to remove the filter.
+   * Local-only, user-created tag feature.
+   */
+  fun setTagFilter(tag: String?) {
+    if (internalTagFilter.value == tag) {
+      return
+    }
+
+    internalTagFilter.value = tag
+    pagingController.onDataInvalidated()
+  }
+
+  fun getAllTags(): Single<List<String>> {
+    return Single
+      .fromCallable { SignalDatabase.messageTags.getAllTags() }
+      .subscribeOn(Schedulers.io())
+  }
+
+  /**
+   * Re-reads the local tag list into [allTagsSnapshot].
+   */
+  fun refreshAllTags() {
+    disposables += getAllTags().subscribeBy(
+      onSuccess = { internalAllTags.value = it },
+      onError = { Log.w(TAG, "Failed to load tags.", it) }
+    )
+  }
+
+  fun getTagCounts(): Single<Map<String, Int>> {
+    return Single
+      .fromCallable { SignalDatabase.messageTags.getTagCounts() }
+      .subscribeOn(Schedulers.io())
+  }
+
+  fun getTagsForMessage(messageId: Long): Single<List<String>> {
+    return Single
+      .fromCallable { SignalDatabase.messageTags.getTagsForMessage(messageId) }
+      .subscribeOn(Schedulers.io())
+  }
+
+  /**
+   * Replaces the full set of tags on a single message.
+   */
+  fun setTagsForMessage(messageId: Long, tags: Collection<String>): Completable {
+    return Completable
+      .fromAction { SignalDatabase.messageTags.setTagsForMessage(messageId, tags) }
+      .subscribeOn(Schedulers.io())
+      .observeOn(AndroidSchedulers.mainThread())
+      .doOnComplete {
+        pagingController.onDataItemChanged(ConversationElementKey.forMessage(messageId))
+        refreshAllTags()
+      }
+  }
+
+  /**
+   * Detaches a single tag from a single message. Local-only feature.
+   */
+  fun removeTagFromMessage(messageId: Long, tag: String): Completable {
+    return Completable
+      .fromAction { SignalDatabase.messageTags.removeTagFromMessage(messageId, tag) }
+      .subscribeOn(Schedulers.io())
+      .observeOn(AndroidSchedulers.mainThread())
+      .doOnComplete { pagingController.onDataItemChanged(ConversationElementKey.forMessage(messageId)) }
+  }
+
+  /**
+   * Adds a single tag to many messages at once.
+   */
+  fun addTagToMessages(messageIds: Collection<Long>, tag: String): Completable {
+    return Completable
+      .fromAction { SignalDatabase.messageTags.addTagToMessages(messageIds, tag) }
+      .subscribeOn(Schedulers.io())
+      .observeOn(AndroidSchedulers.mainThread())
+      .doOnComplete {
+        messageIds.forEach { pagingController.onDataItemChanged(ConversationElementKey.forMessage(it)) }
+        refreshAllTags()
+      }
+  }
+
+  fun deleteTag(tag: String): Completable {
+    return Completable
+      .fromAction { SignalDatabase.messageTags.deleteTag(tag) }
+      .subscribeOn(Schedulers.io())
+      .observeOn(AndroidSchedulers.mainThread())
+      .doOnComplete {
+        if (internalTagFilter.value == tag) {
+          setTagFilter(null)
+        } else {
+          pagingController.onDataInvalidated()
+        }
+
+        refreshAllTags()
+      }
   }
 
   fun updateThreadHeader() {

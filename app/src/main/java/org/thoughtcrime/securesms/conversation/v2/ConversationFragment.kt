@@ -44,6 +44,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.AnimationUtils
 import android.view.inputmethod.EditorInfo
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -99,6 +100,8 @@ import androidx.recyclerview.widget.ConversationLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.datepicker.CalendarConstraints
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -232,6 +235,7 @@ import org.thoughtcrime.securesms.conversation.MessageSendType
 import org.thoughtcrime.securesms.conversation.MessageStyler.getStyling
 import org.thoughtcrime.securesms.conversation.PinnedMessagesBottomSheet
 import org.thoughtcrime.securesms.conversation.ReactionAction
+import org.thoughtcrime.securesms.conversation.ReactionMenuAction
 import org.thoughtcrime.securesms.conversation.ReenableScheduledMessagesDialogFragment
 import org.thoughtcrime.securesms.conversation.ScheduleMessageContextMenu
 import org.thoughtcrime.securesms.conversation.ScheduleMessageDialogCallback
@@ -271,6 +275,7 @@ import org.thoughtcrime.securesms.conversation.v2.items.ChatColorsDrawable
 import org.thoughtcrime.securesms.conversation.v2.items.InteractiveConversationElement
 import org.thoughtcrime.securesms.conversation.v2.keyboard.AttachmentKeyboardFragment
 import org.thoughtcrime.securesms.database.DraftTable
+import org.thoughtcrime.securesms.database.MessageTagsTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.StickerTables
 import org.thoughtcrime.securesms.database.model.IdentityRecord
@@ -936,6 +941,7 @@ class ConversationFragment :
       context = requireContext(),
       hapticView = { chatHost },
       menuAnchor = { reactionMenuAnchor },
+      knownTags = { viewModel.allTagsSnapshot },
       onReactionSelected = { messageRecord, emoji ->
         reactionOverlay.hide()
         disposables += viewModel.updateReaction(messageRecord, emoji).subscribe()
@@ -2541,6 +2547,237 @@ class ConversationFragment :
       )
   }
 
+  //region Local-only message tags
+
+  private fun handleTagMessages(messageIds: List<Long>) {
+    disposables += viewModel
+      .getAllTags()
+      .observeOn(AndroidSchedulers.mainThread())
+      .subscribeBy(
+        onSuccess = { allTags -> showMessageTagsDialog(messageIds, allTags) },
+        onError = { Log.w(TAG, "Failed to load tags.", it) }
+      )
+  }
+
+  private fun showMessageTagsDialog(messageIds: List<Long>, allTags: List<String>) {
+    val dialogView = layoutInflater.inflate(R.layout.message_tags_dialog, null)
+    val input = dialogView.findViewById<EditText>(R.id.message_tags_input)
+    val addButton = dialogView.findViewById<Button>(R.id.message_tags_add)
+    val emptyView = dialogView.findViewById<TextView>(R.id.message_tags_empty)
+    val chipGroup = dialogView.findViewById<ChipGroup>(R.id.message_tags_chips)
+
+    val knownTags = LinkedHashSet<String>(allTags)
+    val selectedTags = LinkedHashSet<String>()
+
+    fun refreshChips() {
+      chipGroup.removeAllViews()
+      emptyView.visibility = if (knownTags.isEmpty()) View.VISIBLE else View.GONE
+
+      for (tag in knownTags.sortedBy { it.lowercase() }) {
+        val chip = Chip(requireContext()).apply {
+          text = tag
+          isCheckable = true
+          isChecked = selectedTags.contains(tag)
+        }
+
+        chip.setOnCheckedChangeListener { _, isChecked ->
+          if (isChecked) selectedTags.add(tag) else selectedTags.remove(tag)
+        }
+
+        chipGroup.addView(chip)
+      }
+    }
+
+    fun addTypedTag() {
+      val normalized = MessageTagsTable.normalizeTag(input.text?.toString().orEmpty()) ?: return
+      knownTags.add(normalized)
+      selectedTags.add(normalized)
+      input.setText("")
+      refreshChips()
+    }
+
+    addButton.setOnClickListener { addTypedTag() }
+
+    input.setOnEditorActionListener { _, actionId, event ->
+      if (actionId == EditorInfo.IME_ACTION_DONE || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
+        addTypedTag()
+        true
+      } else {
+        false
+      }
+    }
+
+    if (messageIds.size == 1) {
+      // Pre-select whatever tags this message already carries.
+      disposables += viewModel
+        .getTagsForMessage(messageIds.first())
+        .observeOn(AndroidSchedulers.mainThread())
+        .subscribeBy(
+          onSuccess = { tags ->
+            knownTags.addAll(tags)
+            selectedTags.addAll(tags)
+            refreshChips()
+          },
+          onError = { Log.w(TAG, "Failed to load tags for message.", it) }
+        )
+    }
+
+    refreshChips()
+
+    MaterialAlertDialogBuilder(requireContext())
+      .setTitle(R.string.message_tags__sheet_title)
+      .setView(dialogView)
+      .setPositiveButton(R.string.message_tags__sheet_save) { _, _ -> saveMessageTags(messageIds, selectedTags) }
+      .setNegativeButton(R.string.message_tags__cancel, null)
+      .show()
+  }
+
+  private fun saveMessageTags(messageIds: List<Long>, tags: Set<String>) {
+    if (messageIds.size == 1) {
+      disposables += viewModel
+        .setTagsForMessage(messageIds.first(), tags)
+        .subscribeBy(onError = { Log.w(TAG, "Failed to save tags.", it) })
+    } else {
+      // In multi-select we can only add tags, not remove them.
+      tags.forEach { tag ->
+        disposables += viewModel
+          .addTagToMessages(messageIds, tag)
+          .subscribeBy(onError = { Log.w(TAG, "Failed to save tag.", it) })
+      }
+    }
+  }
+
+  /**
+   * Applies [tag] to the message, or removes it when the message already carries it. Driven from a
+   * row of the long press menu.
+   */
+  private fun handleToggleTag(conversationMessage: ConversationMessage, tag: String) {
+    val messageId = conversationMessage.messageRecord.id
+    val isApplied = conversationMessage.tags.any { it.equals(tag, ignoreCase = true) }
+
+    if (isApplied) {
+      disposables += viewModel
+        .removeTagFromMessage(messageId, tag)
+        .subscribeBy(onError = { Log.w(TAG, "Failed to remove tag.", it) })
+    } else {
+      disposables += viewModel
+        .addTagToMessages(listOf(messageId), tag)
+        .subscribeBy(onError = { Log.w(TAG, "Failed to add tag.", it) })
+    }
+  }
+
+  /**
+   * Asks for a name, then creates that tag and applies it to the message. Driven from the "New tag"
+   * row of the long press menu.
+   */
+  private fun handleNewTag(conversationMessage: ConversationMessage) {
+    val messageId = conversationMessage.messageRecord.id
+    val dialogView = layoutInflater.inflate(R.layout.message_tag_new_dialog, null)
+    val input = dialogView.findViewById<EditText>(R.id.message_tag_new_input)
+
+    val dialog = MaterialAlertDialogBuilder(requireContext())
+      .setTitle(R.string.message_tags__new_tag_title)
+      .setView(dialogView)
+      .setPositiveButton(R.string.message_tags__sheet_add, null)
+      .setNegativeButton(R.string.message_tags__cancel, null)
+      .create()
+
+    // Re-wired once shown, so that a blank name leaves the dialog open rather than dismissing it.
+    dialog.setOnShowListener {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val tag = MessageTagsTable.normalizeTag(input.text?.toString().orEmpty())
+
+        if (tag == null) {
+          Toast.makeText(requireContext(), R.string.message_tags__new_tag_invalid, Toast.LENGTH_SHORT).show()
+        } else {
+          disposables += viewModel
+            .addTagToMessages(listOf(messageId), tag)
+            .subscribeBy(onError = { Log.w(TAG, "Failed to add tag.", it) })
+
+          dialog.dismiss()
+        }
+      }
+    }
+
+    dialog.show()
+  }
+
+  private fun handleScrollToTop() {
+    scrollToTop()
+  }
+
+  /**
+   * Scrolls the conversation so that its very top (oldest content) is visible. Because the
+   * RecyclerView is reversed, "the top" is the last item.
+   */
+  private fun scrollToTop() {
+    val itemCount = adapter.itemCount
+    if (itemCount <= 0 || view == null) {
+      return
+    }
+
+    val rect = Rect()
+    binding.toolbar.getGlobalVisibleRect(rect)
+    val toolbarOffset = rect.bottom
+
+    binding.conversationItemRecycler.stopScroll()
+    layoutManager.scrollToPositionTopAligned(itemCount - 1, toolbarOffset) {
+      animationsAllowed = true
+      markReadHelper.stopIgnoringViewReveals(MarkReadHelper.getLatestTimestamp(adapter, layoutManager).orNull())
+    }
+  }
+
+  private fun handleFilterByTag() {
+    disposables += viewModel
+      .getTagCounts()
+      .observeOn(AndroidSchedulers.mainThread())
+      .subscribeBy(
+        onSuccess = { counts -> showTagFilterDialog(counts) },
+        onError = { Log.w(TAG, "Failed to load tags.", it) }
+      )
+  }
+
+  private fun showTagFilterDialog(counts: Map<String, Int>) {
+    if (counts.isEmpty()) {
+      MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.message_tags__filter_dialog_title)
+        .setMessage(R.string.message_tags__filter_empty)
+        .setPositiveButton(android.R.string.ok, null)
+        .show()
+      return
+    }
+
+    val tags = counts.keys.toList()
+    val labels = ArrayList<String>(tags.size + 1)
+    labels.add(getString(R.string.message_tags__filter_all))
+    for (tag in tags) {
+      labels.add("$tag (${counts[tag]})")
+    }
+
+    MaterialAlertDialogBuilder(requireContext())
+      .setTitle(R.string.message_tags__filter_dialog_title)
+      .setItems(labels.toTypedArray()) { _, which ->
+        val selected = if (which == 0) null else tags[which - 1]
+        applyTagFilter(selected)
+      }
+      .show()
+  }
+
+  private fun applyTagFilter(tag: String?) {
+    viewModel.setTagFilter(tag)
+    scrollToTop()
+
+    val message = if (tag == null) {
+      getString(R.string.message_tags__filter_cleared_toast)
+    } else {
+      getString(R.string.message_tags__filtered_toast, tag)
+    }
+
+    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+  }
+
+  //endregion
+
   private fun handleVideoCall() {
     val recipient = viewModel.recipientSnapshot ?: return
     if (!recipient.isGroup) {
@@ -3242,6 +3479,20 @@ class ConversationFragment :
       items.add(
         ActionItem(CoreUiR.drawable.symbol_trash_24, resources.getString(R.string.conversation_selection__menu_delete)) {
           handleDeleteMessages(selectedParts)
+          finishActionMode()
+        }
+      )
+    }
+
+    // Local-only message tagging.
+    val taggableMessageIds = selectedParts
+      .map { it.conversationMessage.messageRecord.id }
+      .distinct()
+
+    if (taggableMessageIds.isNotEmpty()) {
+      items.add(
+        ActionItem(R.drawable.symbol_tag_24, resources.getString(R.string.message_tags__menu_tag_message)) {
+          handleTagMessages(taggableMessageIds)
           finishActionMode()
         }
       )
@@ -4898,6 +5149,14 @@ class ConversationFragment :
       searchViewModel.onSearchOpened()
     }
 
+    override fun handleScrollToTop() {
+      this@ConversationFragment.handleScrollToTop()
+    }
+
+    override fun handleFilterByTag() {
+      this@ConversationFragment.handleFilterByTag()
+    }
+
     override fun handleAddToContacts() {
       val recipient = viewModel.recipientSnapshot?.takeIf { it.isIndividual } ?: return
 
@@ -5043,7 +5302,15 @@ class ConversationFragment :
   private inner class ReactionsToolbarListener(
     private val conversationMessage: ConversationMessage
   ) {
-    fun onActionSelected(action: ReactionAction) {
+    fun onActionSelected(action: ReactionMenuAction) {
+      when (action) {
+        is ReactionMenuAction.Standard -> handleStandardAction(action.action)
+        is ReactionMenuAction.ToggleTag -> handleToggleTag(conversationMessage, action.tag)
+        ReactionMenuAction.NewTag -> handleNewTag(conversationMessage)
+      }
+    }
+
+    private fun handleStandardAction(action: ReactionAction) {
       when (action) {
         ReactionAction.REPLY -> handleReplyToMessage(conversationMessage)
         ReactionAction.EDIT -> handleEditMessage(conversationMessage)

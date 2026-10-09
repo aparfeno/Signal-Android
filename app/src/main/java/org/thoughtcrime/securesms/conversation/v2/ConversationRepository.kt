@@ -141,7 +141,7 @@ class ConversationRepository(
   /**
    * Loads the details necessary to display the conversation thread.
    */
-  fun getConversationThreadState(threadId: Long, requestedStartPosition: Int): Single<ConversationThreadState> {
+  fun getConversationThreadState(threadId: Long, requestedStartPosition: Int, tagFilterProvider: () -> String? = { null }): Single<ConversationThreadState> {
     return Single.fromCallable {
       val recipient = SignalDatabase.threads.getRecipientForThreadId(threadId)!!
 
@@ -155,7 +155,8 @@ class ConversationRepository(
         threadId,
         messageRequestData,
         metadata.showUniversalExpireTimerMessage,
-        metadata.threadSize
+        metadata.threadSize,
+        tagFilterProvider
       )
       val config = PagingConfig.Builder().setPageSize(25)
         .setBufferPages(3)

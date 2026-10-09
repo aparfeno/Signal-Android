@@ -18,6 +18,14 @@
         app:showAsAction="collapseActionView" />
 
     <item
+        android:id="@+id/menu_scroll_to_top"
+        android:title="@string/message_tags__menu_scroll_to_top" />
+
+    <item
+        android:id="@+id/menu_filter_by_tag"
+        android:title="@string/message_tags__menu_filter_by_tag" />
+
+    <item
         android:id="@+id/menu_add_shortcut"
         android:title="@string/conversation__menu_add_shortcut" />
 

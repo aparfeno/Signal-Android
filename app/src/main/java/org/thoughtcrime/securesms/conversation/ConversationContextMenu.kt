@@ -47,6 +47,19 @@ class ConversationContextMenu(private val anchor: View, items: List<ActionItem>)
       View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
       View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
     )
+
+    // The menu carries user-created tag names, so its length is not bounded by the code that builds
+    // it. Past this much of the screen it scrolls instead of growing any further.
+    val maxHeight = (context.resources.displayMetrics.heightPixels * MAX_HEIGHT_FRACTION).toInt()
+
+    if (contentView.measuredHeight > maxHeight) {
+      contentView.measure(
+        View.MeasureSpec.makeMeasureSpec(contentView.measuredWidth, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST)
+      )
+
+      height = contentView.measuredHeight
+    }
   }
 
   fun getMaxWidth(): Int = contentView.measuredWidth
@@ -54,5 +67,9 @@ class ConversationContextMenu(private val anchor: View, items: List<ActionItem>)
 
   fun show(offsetX: Int, offsetY: Int) {
     showAsDropDown(anchor, offsetX, offsetY, Gravity.TOP or Gravity.START)
+  }
+
+  private companion object {
+    const val MAX_HEIGHT_FRACTION = 0.7f
   }
 }

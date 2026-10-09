@@ -7,6 +7,8 @@ package org.thoughtcrime.securesms.conversation.v2.items
 
 import android.view.View
 import android.widget.Space
+import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import org.signal.core.ui.view.Stub
 import org.signal.core.util.BidiUtil
 import org.signal.core.util.dp
@@ -16,6 +18,7 @@ import org.thoughtcrime.securesms.components.emoji.EmojiTextView
 import org.thoughtcrime.securesms.util.ViewUtil
 import org.thoughtcrime.securesms.util.padding
 import org.thoughtcrime.securesms.util.visible
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -24,6 +27,7 @@ import kotlin.math.max
 class V2FooterPositionDelegate private constructor(
   private val root: V2ConversationItemLayout,
   private val footerViews: List<View>,
+  private val footerTags: TextView,
   private val bodyContainer: View,
   private val body: EmojiTextView,
   private val footerSpacer: Space?,
@@ -40,6 +44,7 @@ class V2FooterPositionDelegate private constructor(
       binding.footerPinned,
       binding.footerStarred
     ),
+    binding.footerTags,
     binding.bodyWrapper,
     binding.body,
     binding.footerSpace,
@@ -55,6 +60,7 @@ class V2FooterPositionDelegate private constructor(
       binding.textBridge.footerSpace,
       binding.textBridge.footerPinned
     ),
+    binding.textBridge.footerTags,
     binding.textBridge.bodyWrapper,
     binding.textBridge.body,
     binding.textBridge.footerSpace,
@@ -68,9 +74,25 @@ class V2FooterPositionDelegate private constructor(
 
   override fun onPreMeasure() {
     displayTuckedIntoBody()
+
+    // Also before measuring, so that a re-measure starts from the width the tags need and the
+    // footer is positioned against it rather than against the narrower, pre-widening width.
+    widenBubbleForTags()
   }
 
   override fun onPostMeasure(): Boolean {
+    val widenedBubble = widenBubbleForTags()
+
+    return positionFooter() || widenedBubble
+  }
+
+  /**
+   * Decides whether the footer shares the body's last line or gets a row of its own, and pads the
+   * body to make room for it in the latter case.
+   *
+   * @return true if the body's padding changed and another measure pass is needed.
+   */
+  private fun positionFooter(): Boolean {
     val maxWidth = if (thumbnailView?.isVisible == true) {
       thumbnailView.get().layoutParams.width
     } else {
@@ -116,7 +138,7 @@ class V2FooterPositionDelegate private constructor(
       horizontalPadding to 0
     }
 
-    body.padding(right = right, left = left, bottom = footerViews.first().measuredHeight)
+    body.padding(right = right, left = left, bottom = footerRowHeight())
     displayState = DisplayState.UNDERNEATH
   }
 
@@ -145,7 +167,66 @@ class V2FooterPositionDelegate private constructor(
   }
 
   private fun getFooterWidth(): Int {
-    return footerViews.sumOf { it.footerWidth() + ViewUtil.getLeftMargin(it) + ViewUtil.getRightMargin(it) }
+    return footerViews.sumOf { it.footerWidth() + ViewUtil.getLeftMargin(it) + ViewUtil.getRightMargin(it) } + tagsWidth()
+  }
+
+  /**
+   * Grows the bubble when it is narrower than the row the tags need.
+   *
+   * The tags are a row of the footer, sitting beside the date and the pin/star marks, so a bubble
+   * only as wide as its message text wraps them onto a second line. Raising the body's minimum
+   * width keeps them on one line. The item is `layout_constrainedWidth`, so the minimum is still
+   * capped by the space actually available: a tag list wider than the screen wraps rather than
+   * overflowing the bubble.
+   *
+   * @return true if the minimum width changed, so another measure pass is needed.
+   */
+  private fun widenBubbleForTags(): Boolean {
+    val required = if (footerTags.visibility == View.VISIBLE) laidOutFooterWidth() + tagsWidth() else 0
+    val params = bodyContainer.layoutParams as? ConstraintLayout.LayoutParams ?: return false
+
+    if (params.matchConstraintMinWidth == required) {
+      return false
+    }
+
+    params.matchConstraintMinWidth = required
+    return true
+  }
+
+  /** Width the footer items take when they are laid out, ignoring the tags. */
+  private fun laidOutFooterWidth(): Int {
+    return footerViews
+      .filter { it.visibility != View.GONE }
+      .sumOf { it.footerWidth() + ViewUtil.getLeftMargin(it) + ViewUtil.getRightMargin(it) }
+  }
+
+  /**
+   * The room the footer row needs to sit underneath the body, which the tags can push past the
+   * footer's own line when they run to more than one line.
+   */
+  private fun footerRowHeight(): Int {
+    val tagsHeight = if (footerTags.visible) footerTags.measuredHeight else 0
+
+    return max(footerViews.first().measuredHeight, tagsHeight)
+  }
+
+  /**
+   * The width the tags need to sit on one line, read from the paint rather than from the view.
+   * A measured width is capped by whatever room the current bubble happens to leave, so trusting it
+   * would make this reservation agree with the very layout it is trying to widen.
+   */
+  private fun tagsWidth(): Int {
+    val text = footerTags.text
+
+    if (!footerTags.visible || text.isNullOrEmpty()) {
+      return 0
+    }
+
+    return ceil(footerTags.paint.measureText(text, 0, text.length)).toInt() +
+      footerTags.paddingStart +
+      footerTags.paddingEnd +
+      ViewUtil.getLeftMargin(footerTags) +
+      ViewUtil.getRightMargin(footerTags)
   }
 
   private fun View.footerWidth(): Int {

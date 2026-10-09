@@ -54,6 +54,7 @@ class ConversationDataSource(
   private val messageRequestData: ConversationData.MessageRequestData,
   private val showUniversalExpireTimerUpdate: Boolean,
   private var baseSize: Int,
+  private val tagFilterProvider: () -> String? = { null },
   private val messageRequestRepository: MessageRequestRepository = MessageRequestRepository(localContext)
 ) : PagedDataSource<ConversationElementKey, ConversationElement> {
 
@@ -74,11 +75,18 @@ class ConversationDataSource(
 
   override fun size(): Int {
     val startTime = System.currentTimeMillis()
-    val size: Int = getSizeInternal() +
-      DeletedMessageTombstoneCache.getForThread(threadId).size +
-      THREAD_HEADER_COUNT +
-      messageRequestData.isHidden.toInt() +
-      showUniversalExpireTimerUpdate.toInt()
+    val tagFilter = tagFilterProvider()
+
+    val size: Int = if (tagFilter != null) {
+      // When filtering by tag, only the matching messages are shown -- no header, no placeholders.
+      SignalDatabase.messages.getMessageCountForThread(threadId, tagFilter)
+    } else {
+      getSizeInternal() +
+        DeletedMessageTombstoneCache.getForThread(threadId).size +
+        THREAD_HEADER_COUNT +
+        messageRequestData.isHidden.toInt() +
+        showUniversalExpireTimerUpdate.toInt()
+    }
 
     Log.d(TAG, "[size(), thread $threadId] ${System.currentTimeMillis() - startTime} ms")
 
@@ -99,9 +107,10 @@ class ConversationDataSource(
 
   override fun load(start: Int, length: Int, totalSize: Int, cancellationSignal: PagedDataSource.CancellationSignal): List<ConversationElement> {
     val stopwatch = Stopwatch(title = "load($start, $length), thread $threadId", decimalPlaces = 2)
+    val tagFilter = tagFilterProvider()
     var records: MutableList<MessageRecord> = ArrayList(length)
 
-    MessageTable.mmsReaderFor(SignalDatabase.messages.getConversation(threadId, start.toLong(), length.toLong(), filterCollapsed = true))
+    MessageTable.mmsReaderFor(SignalDatabase.messages.getConversation(threadId, start.toLong(), length.toLong(), filterCollapsed = true, tagFilter = tagFilter))
       .use { reader ->
         reader.forEach { record ->
           if (cancellationSignal.isCanceled) {
@@ -112,14 +121,16 @@ class ConversationDataSource(
         }
       }
 
-    records.maybeInsertDeletedPlaceholders(start, length, totalSize)
+    if (tagFilter == null) {
+      records.maybeInsertDeletedPlaceholders(start, length, totalSize)
 
-    if (messageRequestData.isHidden && (start + length >= totalSize)) {
-      records.add(RemovedContactHidden(threadId))
-    }
+      if (messageRequestData.isHidden && (start + length >= totalSize)) {
+        records.add(RemovedContactHidden(threadId))
+      }
 
-    if (showUniversalExpireTimerUpdate) {
-      records.add(UniversalExpireTimerUpdate(threadId))
+      if (showUniversalExpireTimerUpdate) {
+        records.add(UniversalExpireTimerUpdate(threadId))
+      }
     }
 
     stopwatch.split("messages")
@@ -145,7 +156,8 @@ class ConversationDataSource(
         extraData.hasBeenQuoted.contains(record.id),
         threadRecipient,
         extraData.memberLabels,
-        extraData.sharedContacts[record.id]
+        extraData.sharedContacts[record.id],
+        extraData.tagsById[record.id]
       ).toMappingModel()
     }
 
@@ -153,7 +165,7 @@ class ConversationDataSource(
 
     val threadHeaderIndex = totalSize - THREAD_HEADER_COUNT
 
-    val threadHeaders: List<ConversationElement> = if (start + length > threadHeaderIndex) {
+    val threadHeaders: List<ConversationElement> = if (tagFilter == null && start + length > threadHeaderIndex) {
       listOf(loadThreadHeader())
     } else {
       emptyList()
@@ -216,7 +228,8 @@ class ConversationDataSource(
           extraData.hasBeenQuoted.contains(record.id),
           threadRecipient,
           extraData.memberLabels,
-          extraData.sharedContacts[record.id]
+          extraData.sharedContacts[record.id],
+          extraData.tagsById[record.id]
         ).toMappingModel()
       }
     } finally {

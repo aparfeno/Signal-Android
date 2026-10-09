@@ -25,6 +25,7 @@ import org.thoughtcrime.securesms.conversation.ConversationMessage
 import org.thoughtcrime.securesms.conversation.ReactionAction
 import org.thoughtcrime.securesms.conversation.ReactionMenu
 import org.thoughtcrime.securesms.conversation.ReactionOverlayPlacement
+import org.thoughtcrime.securesms.conversation.ReactionMenuAction
 import org.thoughtcrime.securesms.conversation.ReactionScrubber
 import org.thoughtcrime.securesms.database.model.MessageRecord
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -42,9 +43,10 @@ class ChatReactionOverlayController(
   private val context: Context,
   private val hapticView: () -> View,
   private val menuAnchor: () -> View,
+  private val knownTags: () -> List<String>,
   private val onReactionSelected: (MessageRecord, String) -> Unit,
   private val onCustomReactionSelected: (MessageRecord, Boolean) -> Unit,
-  private val onActionSelected: (ReactionAction) -> Unit,
+  private val onActionSelected: (ReactionMenuAction) -> Unit,
   private val onStartHide: (View?) -> Unit,
   private val onHidden: () -> Unit
 ) {
@@ -83,7 +85,7 @@ class ChatReactionOverlayController(
   private var focusedView: View? = null
   private var strip: Strip = Strip.EMPTY
   private var menuPlaced = false
-  private var pendingAction: ReactionAction? = null
+  private var pendingAction: ReactionMenuAction? = null
 
   private data class Strip(
     val emojiStrings: List<String>,
@@ -118,6 +120,7 @@ class ChatReactionOverlayController(
       conversationMessage = conversationMessage,
       isNonAdminInAnnouncementGroup = isNonAdminInAnnouncementGroup,
       canEditGroupInfo = canEditGroupInfo,
+      tags = knownTags(),
       onAction = ::onMenuAction
     )
 
@@ -160,7 +163,8 @@ class ChatReactionOverlayController(
     scrubber.close()
     menu?.dismiss()
 
-    onStartHide(if (pendingAction == ReactionAction.VIEW_INFO) null else focusedView)
+    val action = pendingAction
+    onStartHide(if (action is ReactionMenuAction.Standard && action.action == ReactionAction.VIEW_INFO) null else focusedView)
   }
 
   /**
@@ -256,7 +260,7 @@ class ChatReactionOverlayController(
     }
   }
 
-  private fun onMenuAction(action: ReactionAction) {
+  private fun onMenuAction(action: ReactionMenuAction) {
     pendingAction = action
     hide()
   }

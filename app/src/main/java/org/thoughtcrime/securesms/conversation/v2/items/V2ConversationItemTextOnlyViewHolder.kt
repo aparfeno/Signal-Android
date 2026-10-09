@@ -98,7 +98,8 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     binding.deliveryStatus,
     binding.footerBackground,
     binding.footerPinned,
-    binding.footerStarred
+    binding.footerStarred,
+    binding.footerTags
   )
 
   override val reactionsView: View = binding.reactions
@@ -266,6 +267,7 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     presentFooterBackground()
     presentFooterPinned()
     presentFooterStarred()
+    presentFooterTags()
     presentStarredSource()
     presentFooterExpiry()
     presentFooterEndPadding()
@@ -540,6 +542,26 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     val starred = binding.footerStarred
     starred.setColorFilter(themeDelegate.getFooterForegroundColor(conversationMessage), PorterDuff.Mode.SRC_IN)
     starred.visible = conversationMessage.messageRecord.isStarred
+  }
+
+  /**
+   * Renders the locally-created tags applied to this message, if any. Local-only feature.
+   */
+  private fun presentFooterTags() {
+    val tagsView = binding.footerTags
+    val tags = conversationMessage.tags
+
+    if (tags.isEmpty()) {
+      tagsView.visible = false
+      tagsView.text = null
+      return
+    }
+
+    val label = tags.joinToString(separator = ", ")
+    tagsView.text = label
+    tagsView.contentDescription = context.getString(R.string.message_tags__tag_indicator, label)
+    tagsView.setTextColor(themeDelegate.getFooterForegroundColor(conversationMessage))
+    tagsView.visible = true
   }
 
   private fun presentStarredSource() {

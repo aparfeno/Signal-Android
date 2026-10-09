@@ -61,6 +61,7 @@ public class ConversationMessage {
   @NonNull  private final SharedContactPresentation sharedContactPresentation;
             private final int                       collapsedSize;
             private final long                      collapsedExpirationInMs;
+  @NonNull  private final List<String>              tags;
 
   private ConversationMessage(@NonNull MessageRecord messageRecord,
                               @Nullable CharSequence body,
@@ -75,7 +76,8 @@ public class ConversationMessage {
                               @Nullable Recipient deletedByRecipient,
                               @Nullable SharedContactPresentation sharedContactPresentation,
                               int collapsedSize,
-                              long collapsedExpirationInMs)
+                              long collapsedExpirationInMs,
+                              @Nullable List<String> tags)
   {
     this.messageRecord             = messageRecord;
     this.hasBeenQuoted             = hasBeenQuoted;
@@ -90,6 +92,7 @@ public class ConversationMessage {
     this.sharedContactPresentation = sharedContactPresentation != null ? sharedContactPresentation : SharedContactPresentation.EMPTY;
     this.collapsedSize             = collapsedSize;
     this.collapsedExpirationInMs   = collapsedExpirationInMs;
+    this.tags                      = tags != null ? tags : Collections.emptyList();
 
     if (body != null) {
       this.body = SpannableString.valueOf(body);
@@ -148,6 +151,13 @@ public class ConversationMessage {
 
   public int getCollapsedSize() {
     return collapsedSize;
+  }
+
+  /**
+   * Locally-created tags applied to this message. Local-only feature; never synced.
+   */
+  public @NonNull List<String> getTags() {
+    return tags;
   }
 
   @Override
@@ -286,6 +296,24 @@ public class ConversationMessage {
                                                                         @Nullable Map<RecipientId, MemberLabel> prefetchedLabels,
                                                                         @Nullable SharedContactPresentation sharedContactPresentation)
     {
+      return createWithUnresolvedData(context, messageRecord, body, mentions, hasBeenQuoted, threadRecipient, prefetchedLabels, sharedContactPresentation, null);
+    }
+
+    /**
+     * Variant of {@link #createWithUnresolvedData} that also attaches the locally-created tags
+     * applied to this message.
+     */
+    @WorkerThread
+    public static @NonNull ConversationMessage createWithUnresolvedData(@NonNull Context context,
+                                                                        @NonNull MessageRecord messageRecord,
+                                                                        @NonNull CharSequence body,
+                                                                        @Nullable List<Mention> mentions,
+                                                                        boolean hasBeenQuoted,
+                                                                        @NonNull Recipient threadRecipient,
+                                                                        @Nullable Map<RecipientId, MemberLabel> prefetchedLabels,
+                                                                        @Nullable SharedContactPresentation sharedContactPresentation,
+                                                                        @Nullable List<String> tags)
+    {
       SpannableString      styledAndMentionBody = null;
       MessageStyler.Result styleResult          = MessageStyler.Result.none();
 
@@ -341,7 +369,8 @@ public class ConversationMessage {
                                      deletedBy,
                                      resolvedPresentation,
                                      collapsedSize,
-                                     collapsedExpirationInMs);
+                                     collapsedExpirationInMs,
+                                     tags);
     }
 
     @WorkerThread
