@@ -22,8 +22,10 @@ import org.signal.core.util.concurrent.addTo
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.audio.AudioRecorder
+import org.thoughtcrime.securesms.audio.BluetoothRecordingUtil
 import org.thoughtcrime.securesms.components.voice.VoiceNoteDraft
 import org.thoughtcrime.securesms.conversation.VoiceRecorderWakeLock
+import org.thoughtcrime.securesms.keyvalue.SignalStore
 import java.util.concurrent.TimeUnit
 
 /**
@@ -48,6 +50,16 @@ class VoiceMessageRecordingDelegate(
 
   private var session: Session? = null
 
+  /** Routing through a Bluetooth headset, established for the duration of a recording when the setting is on. */
+  private var bluetoothRecordingUtil: BluetoothRecordingUtil? = null
+
+  /** True while a Bluetooth connection attempt is in flight, so a late callback cannot start an abandoned recording. */
+  private var bluetoothRecordingPending: Boolean = false
+
+  init {
+    disposables.add(Disposable.fromAction { teardownBluetoothRecording() })
+  }
+
   fun hasActiveSession(): Boolean = session != null
 
   fun onRecorderStarted() {
@@ -63,6 +75,7 @@ class VoiceMessageRecordingDelegate(
     voiceRecorderWakeLock.release()
     vibrateAndResetOrientation(20)
     session?.completeRecording()
+    teardownBluetoothRecording()
   }
 
   fun onRecorderCanceled(byUser: Boolean) {
@@ -74,12 +87,15 @@ class VoiceMessageRecordingDelegate(
     } else {
       session?.saveDraft()
     }
+
+    teardownBluetoothRecording()
   }
 
   fun onRecordSaveDraft() {
     voiceRecorderWakeLock.release()
     vibrateAndResetOrientation(50)
     session?.saveDraft()
+    teardownBluetoothRecording()
   }
 
   @Suppress("DEPRECATION")
@@ -103,9 +119,52 @@ class VoiceMessageRecordingDelegate(
     fragment.requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
 
     sessionCallback.onSessionWillBegin()
+
+    if (SignalStore.settings.isBluetoothMicForRecordingEnabled) {
+      beginRecordingWithBluetooth()
+    } else {
+      startSession()
+    }
+  }
+
+  /**
+   * Connects to a Bluetooth headset first, then starts the actual recording once the route is resolved (successfully
+   * or not). The [BluetoothRecordingUtil] callback runs on the main thread.
+   */
+  private fun beginRecordingWithBluetooth() {
+    Log.d(TAG, "Attempting to record voice note with a Bluetooth microphone.")
+    bluetoothRecordingPending = true
+
+    bluetoothRecordingUtil = BluetoothRecordingUtil.create(
+      context = fragment.requireContext(),
+      listener = { connected ->
+        Log.d(TAG, "Bluetooth microphone routing finished. connected: $connected")
+        if (bluetoothRecordingPending) {
+          bluetoothRecordingPending = false
+          startSession()
+        }
+      },
+      bluetoothPermissionDeniedHandler = {
+        Toast.makeText(fragment.requireContext(), R.string.VoiceMessageRecordingDelegate__bluetooth_permission_denied, Toast.LENGTH_LONG).show()
+      }
+    ).also {
+      it.connectBluetoothScoConnection()
+    }
+  }
+
+  private fun startSession() {
     session = Session(audioRecorder.startRecording(), sessionCallback).apply {
       addTo(disposables)
     }
+  }
+
+  private fun teardownBluetoothRecording() {
+    bluetoothRecordingPending = false
+    bluetoothRecordingUtil?.let {
+      it.disconnectBluetoothScoConnection()
+      it.destroy()
+    }
+    bluetoothRecordingUtil = null
   }
 
   interface SessionCallback {

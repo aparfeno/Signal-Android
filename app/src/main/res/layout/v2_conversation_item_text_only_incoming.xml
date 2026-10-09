@@ -166,11 +166,13 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/message_bubble_horizontal_padding"
         android:layout_marginEnd="4dp"
+        android:lineSpacingExtra="6dp"
+        android:paddingTop="3dp"
         android:paddingBottom="@dimen/message_bubble_footer_bottom_padding"
         android:visibility="gone"
         app:layout_constrainedWidth="true"
-        app:layout_constraintBottom_toBottomOf="@id/conversation_item_footer_date"
-        app:layout_constraintEnd_toStartOf="@id/conversation_item_footer_pinned"
+        app:layout_constraintBottom_toBottomOf="@id/conversation_item_body_wrapper"
+        app:layout_constraintEnd_toEndOf="@id/conversation_item_body_wrapper"
         app:layout_constraintHorizontal_bias="1"
         app:layout_constraintStart_toStartOf="@id/conversation_item_body_wrapper" />
 

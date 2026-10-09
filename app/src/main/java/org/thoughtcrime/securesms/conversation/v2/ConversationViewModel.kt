@@ -74,6 +74,7 @@ import org.thoughtcrime.securesms.database.model.Mention
 import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.database.model.MessageRecord
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.database.model.ReactionRecord
 import org.thoughtcrime.securesms.database.model.StoryViewState
 import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList
@@ -229,8 +230,8 @@ class ConversationViewModel(
    * Every locally-created tag, kept warm so the long press menu can offer them without an async
    * lookup while it is opening. Refresh with [refreshAllTags]. Local-only feature.
    */
-  private val internalAllTags = MutableStateFlow<List<String>>(emptyList())
-  val allTagsSnapshot: List<String>
+  private val internalAllTags = MutableStateFlow<List<MessageTag>>(emptyList())
+  val allTagsSnapshot: List<MessageTag>
     get() = internalAllTags.value
 
   private val _plaintextExportState = MutableStateFlow<PlaintextExportState>(PlaintextExportState.None)
@@ -463,7 +464,7 @@ class ConversationViewModel(
     pagingController.onDataInvalidated()
   }
 
-  fun getAllTags(): Single<List<String>> {
+  fun getAllTags(): Single<List<MessageTag>> {
     return Single
       .fromCallable { SignalDatabase.messageTags.getAllTags() }
       .subscribeOn(Schedulers.io())
@@ -479,16 +480,41 @@ class ConversationViewModel(
     )
   }
 
-  fun getTagCounts(): Single<Map<String, Int>> {
+  fun getTagUsage(): Single<List<MessageTag.Usage>> {
     return Single
-      .fromCallable { SignalDatabase.messageTags.getTagCounts() }
+      .fromCallable { SignalDatabase.messageTags.getTagUsage() }
       .subscribeOn(Schedulers.io())
   }
 
-  fun getTagsForMessage(messageId: Long): Single<List<String>> {
+  fun getTagsForMessage(messageId: Long): Single<List<MessageTag>> {
     return Single
       .fromCallable { SignalDatabase.messageTags.getTagsForMessage(messageId) }
       .subscribeOn(Schedulers.io())
+  }
+
+  /**
+   * Recolors a tag. Every bubble showing it has to be re-bound, hence the full invalidation.
+   */
+  fun setTagColor(tag: String, color: Int): Completable {
+    return Completable
+      .fromAction { SignalDatabase.messageTags.setTagColor(tag, color) }
+      .subscribeOn(Schedulers.io())
+      .observeOn(AndroidSchedulers.mainThread())
+      .doOnComplete {
+        pagingController.onDataInvalidated()
+        refreshAllTags()
+      }
+  }
+
+  /**
+   * Creates [tag] if it does not exist yet and returns it, so a caller can preview the color it was
+   * given. [tag] is expected to be non-blank.
+   */
+  fun ensureTag(tag: String): Single<MessageTag> {
+    return Single
+      .fromCallable { SignalDatabase.messageTags.ensureTag(tag) ?: throw IllegalArgumentException("Blank tag") }
+      .subscribeOn(Schedulers.io())
+      .doOnSuccess { refreshAllTags() }
   }
 
   /**

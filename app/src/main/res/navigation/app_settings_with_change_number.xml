@@ -509,7 +509,19 @@
             app:exitAnim="@anim/fragment_open_exit"
             app:popEnterAnim="@anim/fragment_close_enter"
             app:popExitAnim="@anim/fragment_close_exit" />
+        <action
+            android:id="@+id/action_chatsSettingsFragment_to_messageTagsSettingsFragment"
+            app:destination="@id/messageTagsSettingsFragment"
+            app:enterAnim="@anim/fragment_open_enter"
+            app:exitAnim="@anim/fragment_open_exit"
+            app:popEnterAnim="@anim/fragment_close_enter"
+            app:popExitAnim="@anim/fragment_close_exit" />
     </fragment>
+
+    <fragment
+        android:id="@+id/messageTagsSettingsFragment"
+        android:name="org.thoughtcrime.securesms.components.settings.app.tags.MessageTagsSettingsFragment"
+        android:label="message_tags_settings_fragment" />
 
     <fragment
         android:id="@+id/backupsPreferenceFragment"

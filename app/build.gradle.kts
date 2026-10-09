@@ -473,6 +473,7 @@ android {
       dimension = "environment"
 
       isDefault = true
+      applicationIdSuffix = ".local"
 
       buildConfigField("String", "MOBILE_COIN_ENVIRONMENT", "\"mainnet\"")
       buildConfigField("String", "BUILD_ENVIRONMENT_TYPE", "\"Prod\"")

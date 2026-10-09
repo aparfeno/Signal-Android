@@ -38,7 +38,8 @@ class ChatsSettingsViewModel : EventDrivenViewModel<ChatsSettingsEvents>(TAG) {
       isPlaintextExportEnabled = ChatsSettingsRepository.isPlaintextExportEnabled(),
       plaintextExportProgress = ChatsSettingsRepository.observePlaintextExportProgress().value.toBackupCreationProgress(),
       chatExportState = ChatExportState.None,
-      shouldAutoplayStickersAndGifs = ChatsSettingsRepository.isAutoplayStickersAndGifsEnabled()
+      shouldAutoplayStickersAndGifs = ChatsSettingsRepository.isAutoplayStickersAndGifsEnabled(),
+      useBluetoothMicForRecording = ChatsSettingsRepository.isBluetoothMicForRecordingEnabled()
     )
   )
 
@@ -66,7 +67,9 @@ class ChatsSettingsViewModel : EventDrivenViewModel<ChatsSettingsEvents>(TAG) {
       ChatsSettingsEvents.StartExportCanceled,
       ChatsSettingsEvents.ExportCompletionConfirmed -> _state.update { it.copy(chatExportState = ChatExportState.None, includeMediaInExport = false) }
       is ChatsSettingsEvents.AutoplayStickersAndGifsChanged -> setAutoplayStickersAndGifsEnabled(event.enabled)
-      ChatsSettingsEvents.ChatFoldersClicked -> error("Handled in the fragment.")
+      is ChatsSettingsEvents.UseBluetoothMicForRecordingChanged -> setBluetoothMicForRecordingEnabled(event.enabled)
+      ChatsSettingsEvents.ChatFoldersClicked,
+      ChatsSettingsEvents.MessageTagsClicked -> error("Handled in the fragment.")
     }
   }
 
@@ -101,6 +104,11 @@ class ChatsSettingsViewModel : EventDrivenViewModel<ChatsSettingsEvents>(TAG) {
   private fun setAutoplayStickersAndGifsEnabled(enabled: Boolean) {
     _state.update { it.copy(shouldAutoplayStickersAndGifs = enabled) }
     ChatsSettingsRepository.setAutoplayStickersAndGifsEnabled(enabled)
+  }
+
+  private fun setBluetoothMicForRecordingEnabled(enabled: Boolean) {
+    _state.update { it.copy(useBluetoothMicForRecording = enabled) }
+    ChatsSettingsRepository.setBluetoothMicForRecordingEnabled(enabled)
   }
 
   private fun setUseAddressBook(enabled: Boolean) {

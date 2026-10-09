@@ -18,6 +18,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PointF
@@ -32,7 +33,10 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.text.Editable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
@@ -283,6 +287,7 @@ import org.thoughtcrime.securesms.database.model.InMemoryMessageRecord
 import org.thoughtcrime.securesms.database.model.Mention
 import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.database.model.Quote
 import org.thoughtcrime.securesms.database.model.StickerPackId
@@ -2559,29 +2564,35 @@ class ConversationFragment :
       )
   }
 
-  private fun showMessageTagsDialog(messageIds: List<Long>, allTags: List<String>) {
+  private fun showMessageTagsDialog(messageIds: List<Long>, allTags: List<MessageTag>) {
     val dialogView = layoutInflater.inflate(R.layout.message_tags_dialog, null)
     val input = dialogView.findViewById<EditText>(R.id.message_tags_input)
     val addButton = dialogView.findViewById<Button>(R.id.message_tags_add)
     val emptyView = dialogView.findViewById<TextView>(R.id.message_tags_empty)
     val chipGroup = dialogView.findViewById<ChipGroup>(R.id.message_tags_chips)
 
-    val knownTags = LinkedHashSet<String>(allTags)
+    // Keyed by lower-case name, which is how the database decides two tags are the same one.
+    val knownTags = LinkedHashMap<String, MessageTag>()
     val selectedTags = LinkedHashSet<String>()
+
+    allTags.forEach { knownTags[it.name.lowercase()] = it }
 
     fun refreshChips() {
       chipGroup.removeAllViews()
       emptyView.visibility = if (knownTags.isEmpty()) View.VISIBLE else View.GONE
 
-      for (tag in knownTags.sortedBy { it.lowercase() }) {
+      for (tag in knownTags.values.sortedBy { it.name.lowercase() }) {
+        val key = tag.name.lowercase()
         val chip = Chip(requireContext()).apply {
-          text = tag
+          text = tag.name
           isCheckable = true
-          isChecked = selectedTags.contains(tag)
+          isChecked = selectedTags.contains(key)
+          chipBackgroundColor = ColorStateList.valueOf(tag.color)
+          setTextColor(MessageTag.contentColorOn(tag.color))
         }
 
         chip.setOnCheckedChangeListener { _, isChecked ->
-          if (isChecked) selectedTags.add(tag) else selectedTags.remove(tag)
+          if (isChecked) selectedTags.add(key) else selectedTags.remove(key)
         }
 
         chipGroup.addView(chip)
@@ -2590,10 +2601,27 @@ class ConversationFragment :
 
     fun addTypedTag() {
       val normalized = MessageTagsTable.normalizeTag(input.text?.toString().orEmpty()) ?: return
-      knownTags.add(normalized)
-      selectedTags.add(normalized)
+      val key = normalized.lowercase()
+
       input.setText("")
-      refreshChips()
+      selectedTags.add(key)
+
+      knownTags[key]?.let {
+        refreshChips()
+        return
+      }
+
+      // Ask the database for the color, so the chip matches the bubble after saving.
+      disposables += viewModel
+        .ensureTag(normalized)
+        .observeOn(AndroidSchedulers.mainThread())
+        .subscribeBy(
+          onSuccess = { created ->
+            knownTags[key] = created
+            refreshChips()
+          },
+          onError = { Log.w(TAG, "Failed to create tag.", it) }
+        )
     }
 
     addButton.setOnClickListener { addTypedTag() }
@@ -2614,8 +2642,10 @@ class ConversationFragment :
         .observeOn(AndroidSchedulers.mainThread())
         .subscribeBy(
           onSuccess = { tags ->
-            knownTags.addAll(tags)
-            selectedTags.addAll(tags)
+            tags.forEach {
+              knownTags[it.name.lowercase()] = it
+              selectedTags.add(it.name.lowercase())
+            }
             refreshChips()
           },
           onError = { Log.w(TAG, "Failed to load tags for message.", it) }
@@ -2627,12 +2657,18 @@ class ConversationFragment :
     MaterialAlertDialogBuilder(requireContext())
       .setTitle(R.string.message_tags__sheet_title)
       .setView(dialogView)
-      .setPositiveButton(R.string.message_tags__sheet_save) { _, _ -> saveMessageTags(messageIds, selectedTags) }
+      .setPositiveButton(R.string.message_tags__sheet_save) { _, _ ->
+        val selectedNames = knownTags.values
+          .filter { selectedTags.contains(it.name.lowercase()) }
+          .map { it.name }
+
+        saveMessageTags(messageIds, selectedNames)
+      }
       .setNegativeButton(R.string.message_tags__cancel, null)
       .show()
   }
 
-  private fun saveMessageTags(messageIds: List<Long>, tags: Set<String>) {
+  private fun saveMessageTags(messageIds: List<Long>, tags: List<String>) {
     if (messageIds.size == 1) {
       disposables += viewModel
         .setTagsForMessage(messageIds.first(), tags)
@@ -2653,7 +2689,7 @@ class ConversationFragment :
    */
   private fun handleToggleTag(conversationMessage: ConversationMessage, tag: String) {
     val messageId = conversationMessage.messageRecord.id
-    val isApplied = conversationMessage.tags.any { it.equals(tag, ignoreCase = true) }
+    val isApplied = conversationMessage.tags.any { it.name.equals(tag, ignoreCase = true) }
 
     if (isApplied) {
       disposables += viewModel
@@ -2729,16 +2765,16 @@ class ConversationFragment :
 
   private fun handleFilterByTag() {
     disposables += viewModel
-      .getTagCounts()
+      .getTagUsage()
       .observeOn(AndroidSchedulers.mainThread())
       .subscribeBy(
-        onSuccess = { counts -> showTagFilterDialog(counts) },
+        onSuccess = { usage -> showTagFilterDialog(usage) },
         onError = { Log.w(TAG, "Failed to load tags.", it) }
       )
   }
 
-  private fun showTagFilterDialog(counts: Map<String, Int>) {
-    if (counts.isEmpty()) {
+  private fun showTagFilterDialog(usage: List<MessageTag.Usage>) {
+    if (usage.isEmpty()) {
       MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.message_tags__filter_dialog_title)
         .setMessage(R.string.message_tags__filter_empty)
@@ -2747,18 +2783,21 @@ class ConversationFragment :
       return
     }
 
-    val tags = counts.keys.toList()
-    val labels = ArrayList<String>(tags.size + 1)
+    // Each row is prefixed with a swatch in the tag's own color. The dialog takes plain strings, so
+    // the swatch is a span rather than a view.
+    val labels = ArrayList<CharSequence>(usage.size + 1)
     labels.add(getString(R.string.message_tags__filter_all))
-    for (tag in tags) {
-      labels.add("$tag (${counts[tag]})")
+
+    for (item in usage) {
+      val label = SpannableString("\u25CF  ${item.tag.name} (${item.messageCount})")
+      label.setSpan(ForegroundColorSpan(item.tag.color), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      labels.add(label)
     }
 
     MaterialAlertDialogBuilder(requireContext())
       .setTitle(R.string.message_tags__filter_dialog_title)
       .setItems(labels.toTypedArray()) { _, which ->
-        val selected = if (which == 0) null else tags[which - 1]
-        applyTagFilter(selected)
+        applyTagFilter(if (which == 0) null else usage[which - 1].tag.name)
       }
       .show()
   }

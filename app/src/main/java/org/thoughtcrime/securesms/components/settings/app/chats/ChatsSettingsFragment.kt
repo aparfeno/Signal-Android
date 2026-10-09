@@ -28,6 +28,7 @@ class ChatsSettingsFragment : ComposeFragment() {
       onEvent = { event ->
         when (event) {
           ChatsSettingsEvents.ChatFoldersClicked -> findNavController().safeNavigate(R.id.action_chatsSettingsFragment_to_chatFoldersFragment)
+          ChatsSettingsEvents.MessageTagsClicked -> findNavController().safeNavigate(R.id.action_chatsSettingsFragment_to_messageTagsSettingsFragment)
           else -> viewModel.onEvent(event)
         }
       }

@@ -36,6 +36,12 @@ object ChatsSettingsRepository {
     SignalStore.settings.isAutoplayStickersAndGifsEnabled = enabled
   }
 
+  fun isBluetoothMicForRecordingEnabled(): Boolean = SignalStore.settings.isBluetoothMicForRecordingEnabled
+
+  fun setBluetoothMicForRecordingEnabled(enabled: Boolean) {
+    SignalStore.settings.isBluetoothMicForRecordingEnabled = enabled
+  }
+
   fun isPreferSystemContactPhotos(): Boolean = SignalStore.settings.isPreferSystemContactPhotos
 
   fun setPreferSystemContactPhotos(enabled: Boolean) {

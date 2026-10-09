@@ -15,6 +15,7 @@ import org.thoughtcrime.securesms.database.CallTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.Mention
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.database.model.ReactionRecord
 import org.thoughtcrime.securesms.database.model.withAttachments
@@ -253,6 +254,6 @@ object MessageDataFetcher {
     val memberLabels: Map<RecipientId, MemberLabel>?,
     val timeLog: String,
     /** Locally-created tags, keyed by message id. Local-only feature; never synced. */
-    val tagsById: Map<Long, List<String>> = emptyMap()
+    val tagsById: Map<Long, List<MessageTag>> = emptyMap()
   )
 }

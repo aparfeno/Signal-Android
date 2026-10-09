@@ -1,15 +1,19 @@
 package org.thoughtcrime.securesms.database
 
 import android.content.Context
+import android.database.Cursor
 import org.signal.core.util.SqlUtil
 import org.signal.core.util.delete
 import org.signal.core.util.insertInto
 import org.signal.core.util.logging.Log
 import org.signal.core.util.readToList
+import org.signal.core.util.requireInt
 import org.signal.core.util.requireLong
 import org.signal.core.util.requireNonNullString
 import org.signal.core.util.select
+import org.signal.core.util.update
 import org.signal.core.util.withinTransaction
+import org.thoughtcrime.securesms.database.model.MessageTag
 
 /**
  * Local-only, user-created tags that can be applied to individual messages.
@@ -30,6 +34,7 @@ class MessageTagsTable(context: Context, databaseHelper: SignalDatabase) : Datab
 
     const val ID = "_id"
     const val NAME = "name"
+    const val COLOR = "color"
     const val MESSAGE_ID = "message_id"
     const val TAG_ID = "tag_id"
 
@@ -39,7 +44,8 @@ class MessageTagsTable(context: Context, databaseHelper: SignalDatabase) : Datab
     const val CREATE_TAG_TABLE = """
       CREATE TABLE $TAG_TABLE_NAME (
         $ID INTEGER PRIMARY KEY AUTOINCREMENT,
-        $NAME TEXT NOT NULL COLLATE NOCASE
+        $NAME TEXT NOT NULL COLLATE NOCASE,
+        $COLOR INTEGER NOT NULL
       )
     """
 
@@ -80,24 +86,24 @@ class MessageTagsTable(context: Context, databaseHelper: SignalDatabase) : Datab
   /**
    * @return Every tag the user has ever created, alphabetically.
    */
-  fun getAllTags(): List<String> {
+  fun getAllTags(): List<MessageTag> {
     return readableDatabase
-      .select(NAME)
+      .select(NAME, COLOR)
       .from(TAG_TABLE_NAME)
       .orderBy("$NAME COLLATE NOCASE ASC")
       .run()
-      .readToList { cursor -> cursor.requireNonNullString(NAME) }
+      .readToList { cursor -> cursor.toTag() }
   }
 
   /**
    * @return Every created tag paired with the number of messages currently carrying it. A tag that
    * no message carries any more is included, with a count of zero.
    */
-  fun getTagCounts(): Map<String, Int> {
-    val output = LinkedHashMap<String, Int>()
+  fun getTagUsage(): List<MessageTag.Usage> {
+    val output = mutableListOf<MessageTag.Usage>()
 
     readableDatabase
-      .select("$TAG_TABLE_NAME.$NAME", "COUNT($LINK_TABLE_NAME.$ID)")
+      .select("$TAG_TABLE_NAME.$NAME", "$TAG_TABLE_NAME.$COLOR", "COUNT($LINK_TABLE_NAME.$ID)")
       .from("$TAG_TABLE_NAME LEFT JOIN $LINK_TABLE_NAME ON $LINK_TABLE_NAME.$TAG_ID = $TAG_TABLE_NAME.$ID")
       // Without the grouping SQLite folds every tag into one row, so the caller would see a single,
       // arbitrary tag and a count of every link in the table. The builder only offers groupBy after
@@ -107,43 +113,44 @@ class MessageTagsTable(context: Context, databaseHelper: SignalDatabase) : Datab
       .run()
       .use { cursor ->
         while (cursor.moveToNext()) {
-          output[cursor.requireNonNullString(NAME)] = cursor.getInt(1)
+          output += MessageTag.Usage(
+            tag = cursor.toTag(),
+            messageCount = cursor.getInt(2)
+          )
         }
       }
 
-    return output.entries
-      .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
-      .associateTo(LinkedHashMap()) { it.key to it.value }
+    return output.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tag.name })
   }
 
-  fun getTagsForMessage(messageId: Long): List<String> {
+  fun getTagsForMessage(messageId: Long): List<MessageTag> {
     return getTagsForMessages(listOf(messageId))[messageId] ?: emptyList()
   }
 
   /**
    * Batch lookup of tags for a set of messages, keyed by message id.
    */
-  fun getTagsForMessages(messageIds: Collection<Long>): Map<Long, List<String>> {
+  fun getTagsForMessages(messageIds: Collection<Long>): Map<Long, List<MessageTag>> {
     if (messageIds.isEmpty()) {
       return emptyMap()
     }
 
     val query = SqlUtil.buildFastCollectionQuery("$LINK_TABLE_NAME.$MESSAGE_ID", messageIds)
-    val output = mutableMapOf<Long, MutableList<String>>()
+    val output = mutableMapOf<Long, MutableList<MessageTag>>()
 
     readableDatabase
-      .select("$LINK_TABLE_NAME.$MESSAGE_ID", "$TAG_TABLE_NAME.$NAME")
+      .select("$LINK_TABLE_NAME.$MESSAGE_ID", "$TAG_TABLE_NAME.$NAME", "$TAG_TABLE_NAME.$COLOR")
       .from("$LINK_TABLE_NAME INNER JOIN $TAG_TABLE_NAME ON $TAG_TABLE_NAME.$ID = $LINK_TABLE_NAME.$TAG_ID")
       .where(query.where, query.whereArgs)
       .run()
       .use { cursor ->
         while (cursor.moveToNext()) {
           val messageId = cursor.requireLong(MESSAGE_ID)
-          output.getOrPut(messageId) { mutableListOf() }.add(cursor.requireNonNullString(NAME))
+          output.getOrPut(messageId) { mutableListOf() } += cursor.toTag()
         }
       }
 
-    return output
+    return output.mapValues { (_, tags) -> tags.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }) }
   }
 
   /**
@@ -240,6 +247,40 @@ class MessageTagsTable(context: Context, databaseHelper: SignalDatabase) : Datab
     }
   }
 
+  /**
+   * Recolors an existing tag. Does nothing if no such tag exists.
+   *
+   * @return true if a tag was updated.
+   */
+  fun setTagColor(rawTag: String, color: Int): Boolean {
+    val tag = normalizeTag(rawTag) ?: return false
+
+    return writableDatabase
+      .update(TAG_TABLE_NAME)
+      .values(COLOR to color)
+      .where("$NAME = ? COLLATE NOCASE", tag)
+      .run() > 0
+  }
+
+  /**
+   * Creates [rawTag] if it does not exist yet and returns it, so a caller can show the color the
+   * tag was actually given rather than guessing at one.
+   */
+  fun ensureTag(rawTag: String): MessageTag? {
+    val tag = normalizeTag(rawTag) ?: return null
+
+    writableDatabase.withinTransaction { getOrCreateTagId(tag) }
+
+    return getAllTags().firstOrNull { it.name.equals(tag, ignoreCase = true) }
+  }
+
+  private fun Cursor.toTag(): MessageTag {
+    return MessageTag(
+      name = requireNonNullString(NAME),
+      color = requireInt(COLOR)
+    )
+  }
+
   private fun getTagId(tag: String): Long? {
     return writableDatabase
       .select(ID)
@@ -254,7 +295,7 @@ class MessageTagsTable(context: Context, databaseHelper: SignalDatabase) : Datab
   private fun getOrCreateTagId(tag: String): Long {
     return getTagId(tag) ?: writableDatabase
       .insertInto(TAG_TABLE_NAME)
-      .values(NAME to tag)
+      .values(NAME to tag, COLOR to MessageTag.randomColor())
       .run()
       .let { inserted ->
         if (inserted > 0) inserted else (getTagId(tag) ?: throw IllegalStateException("Failed to create tag '$tag'"))

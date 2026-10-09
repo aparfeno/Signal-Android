@@ -23,6 +23,7 @@ import org.thoughtcrime.securesms.contactshare.SharedContactPresentation;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.database.model.Mention;
 import org.thoughtcrime.securesms.database.model.MessageRecord;
+import org.thoughtcrime.securesms.database.model.MessageTag;
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord;
 import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList;
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabel;
@@ -61,7 +62,7 @@ public class ConversationMessage {
   @NonNull  private final SharedContactPresentation sharedContactPresentation;
             private final int                       collapsedSize;
             private final long                      collapsedExpirationInMs;
-  @NonNull  private final List<String>              tags;
+  @NonNull  private final List<MessageTag>          tags;
 
   private ConversationMessage(@NonNull MessageRecord messageRecord,
                               @Nullable CharSequence body,
@@ -77,7 +78,7 @@ public class ConversationMessage {
                               @Nullable SharedContactPresentation sharedContactPresentation,
                               int collapsedSize,
                               long collapsedExpirationInMs,
-                              @Nullable List<String> tags)
+                              @Nullable List<MessageTag> tags)
   {
     this.messageRecord             = messageRecord;
     this.hasBeenQuoted             = hasBeenQuoted;
@@ -156,7 +157,7 @@ public class ConversationMessage {
   /**
    * Locally-created tags applied to this message. Local-only feature; never synced.
    */
-  public @NonNull List<String> getTags() {
+  public @NonNull List<MessageTag> getTags() {
     return tags;
   }
 
@@ -312,7 +313,7 @@ public class ConversationMessage {
                                                                         @NonNull Recipient threadRecipient,
                                                                         @Nullable Map<RecipientId, MemberLabel> prefetchedLabels,
                                                                         @Nullable SharedContactPresentation sharedContactPresentation,
-                                                                        @Nullable List<String> tags)
+                                                                        @Nullable List<MessageTag> tags)
     {
       SpannableString      styledAndMentionBody = null;
       MessageStyler.Result styleResult          = MessageStyler.Result.none();

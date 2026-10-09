@@ -280,6 +280,10 @@
     <string name="ChatsSettingsFragment__authentication_failed">Authentication failed</string>
     <!-- Heading within chats settings for chat folders -->
     <string name="ChatsSettingsFragment__chat_folders">Chat folders</string>
+    <!-- Row title for the option to edit local message tags -->
+    <string name="ChatsSettingsFragment__message_tags">Tags</string>
+    <!-- Row description for the option to edit local message tags -->
+    <string name="ChatsSettingsFragment__message_tags_summary">Give tags a color, or delete one from every message</string>
     <!-- Row title for the option to export chat history as a plaintext archive -->
     <string name="ChatsSettingsFragment__export_chat_history">Export chat history</string>
     <!-- Row description for the plaintext chat export option -->
@@ -290,6 +294,12 @@
     <string name="ChatsSettingsFragment__autoplay_stickers_and_gifs">Autoplay stickers and GIFs</string>
     <!-- Description beneath the autoplay stickers and GIFs toggle row in chat settings -->
     <string name="ChatsSettingsFragment__when_turned_on_stickers_and_gifs_will_play_automatically">When turned on, stickers and GIFs will play automatically</string>
+    <!-- Heading within chats settings for the options that control how voice and video messages are recorded -->
+    <string name="ChatsSettingsFragment__voice_and_video_messages">Voice and video messages</string>
+    <!-- Title of the toggle row in chat settings that routes recording through a Bluetooth microphone -->
+    <string name="ChatsSettingsFragment__use_bluetooth_microphone">Use Bluetooth microphone</string>
+    <!-- Description beneath the Bluetooth microphone toggle row in chat settings -->
+    <string name="ChatsSettingsFragment__record_voice_and_video_messages_with_a_connected_bluetooth_microphone">Record voice and video messages using the microphone of a connected Bluetooth headset, when one is available.</string>
     <!-- Biometrics prompt title shown before allowing the user to export chat history -->
     <string name="ChatsSettingsFragment__unlock_to_export_chat_history">Unlock to export chat history</string>
     <string name="preferences__display_contact_photos_from_your_address_book_if_available">Prefer contact photos from your address book if available</string>

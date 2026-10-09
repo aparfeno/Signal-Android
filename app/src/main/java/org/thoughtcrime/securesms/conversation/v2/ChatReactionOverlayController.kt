@@ -28,6 +28,7 @@ import org.thoughtcrime.securesms.conversation.ReactionOverlayPlacement
 import org.thoughtcrime.securesms.conversation.ReactionMenuAction
 import org.thoughtcrime.securesms.conversation.ReactionScrubber
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
 import kotlin.math.roundToInt
@@ -43,7 +44,7 @@ class ChatReactionOverlayController(
   private val context: Context,
   private val hapticView: () -> View,
   private val menuAnchor: () -> View,
-  private val knownTags: () -> List<String>,
+  private val knownTags: () -> List<MessageTag>,
   private val onReactionSelected: (MessageRecord, String) -> Unit,
   private val onCustomReactionSelected: (MessageRecord, Boolean) -> Unit,
   private val onActionSelected: (ReactionMenuAction) -> Unit,

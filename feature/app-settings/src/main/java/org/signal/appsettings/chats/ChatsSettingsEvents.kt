@@ -25,6 +25,11 @@ sealed interface ChatsSettingsEvents {
   data object ChatFoldersClicked : ChatsSettingsEvents
 
   /**
+   * User tapped the row that edits local message tags.
+   */
+  data object MessageTagsClicked : ChatsSettingsEvents
+
+  /**
    * The in-flight plaintext export reported new progress.
    */
   data class PlaintextExportProgressChanged(val progress: BackupCreationProgress) : ChatsSettingsEvents
@@ -32,6 +37,8 @@ sealed interface ChatsSettingsEvents {
   data class GenerateLinkPreviewsChanged(val enabled: Boolean) : ChatsSettingsEvents
 
   data class AutoplayStickersAndGifsChanged(val enabled: Boolean) : ChatsSettingsEvents
+
+  data class UseBluetoothMicForRecordingChanged(val enabled: Boolean) : ChatsSettingsEvents
 
   data class UseAddressBookChanged(val enabled: Boolean) : ChatsSettingsEvents
 

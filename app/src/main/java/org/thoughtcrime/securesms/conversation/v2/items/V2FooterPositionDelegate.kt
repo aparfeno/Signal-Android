@@ -5,10 +5,10 @@
 
 package org.thoughtcrime.securesms.conversation.v2.items
 
+import android.text.Spanned
 import android.view.View
 import android.widget.Space
 import android.widget.TextView
-import androidx.constraintlayout.widget.ConstraintLayout
 import org.signal.core.ui.view.Stub
 import org.signal.core.util.BidiUtil
 import org.signal.core.util.dp
@@ -18,7 +18,6 @@ import org.thoughtcrime.securesms.components.emoji.EmojiTextView
 import org.thoughtcrime.securesms.util.ViewUtil
 import org.thoughtcrime.securesms.util.padding
 import org.thoughtcrime.securesms.util.visible
-import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -82,8 +81,10 @@ class V2FooterPositionDelegate private constructor(
 
   override fun onPostMeasure(): Boolean {
     val widenedBubble = widenBubbleForTags()
+    val footerMoved = positionFooter()
+    positionTagRow()
 
-    return positionFooter() || widenedBubble
+    return footerMoved || widenedBubble
   }
 
   /**
@@ -106,10 +107,10 @@ class V2FooterPositionDelegate private constructor(
       return false
     }
 
-    // The tags span the bubble instead of sitting at the end of the text, so they always take a row
-    // of their own. Tucking them into the body would draw them straight over the message.
-    if (footerTags.visible) {
-      displayUnderneathBody()
+    if (footerViews.none { it.visible }) {
+      if (footerTags.visible) {
+        reserveTagRow()
+      }
       return true
     }
 
@@ -120,6 +121,7 @@ class V2FooterPositionDelegate private constructor(
 
     val availableTuck = bodyContainer.measuredWidth - lastLineWidth - (horizontalFooterPadding * 2)
     if (body.lineCount > 1 && availableTuck > footerWidth) {
+      reserveTagRow()
       return false
     }
 
@@ -145,7 +147,7 @@ class V2FooterPositionDelegate private constructor(
       horizontalPadding to 0
     }
 
-    body.padding(right = right, left = left, bottom = footerRowHeight())
+    body.padding(right = right, left = left, bottom = footerRowHeight() + tagRowHeight())
     displayState = DisplayState.UNDERNEATH
   }
 
@@ -160,7 +162,7 @@ class V2FooterPositionDelegate private constructor(
       (getFooterWidth() - 8.dp) to 0
     }
 
-    body.padding(right = right, left = left, bottom = 0)
+    body.padding(right = right, left = left, bottom = tagRowHeight())
     displayState = DisplayState.END
   }
 
@@ -174,65 +176,95 @@ class V2FooterPositionDelegate private constructor(
   }
 
   private fun getFooterWidth(): Int {
-    return footerViews.sumOf { it.footerWidth() + ViewUtil.getLeftMargin(it) + ViewUtil.getRightMargin(it) } + tagsWidth()
+    return footerViews.sumOf { it.footerWidth() + ViewUtil.getLeftMargin(it) + ViewUtil.getRightMargin(it) }
   }
 
   /**
    * Grows the bubble when it is narrower than the row the tags need.
    *
-   * The tags are a row of the footer, sitting beside the date and the pin/star marks, so a bubble
-   * only as wide as its message text wraps them onto a second line. Raising the body's minimum
-   * width keeps them on one line. The item is `layout_constrainedWidth`, so the minimum is still
-   * capped by the space actually available: a tag list wider than the screen wraps rather than
-   * overflowing the bubble.
+  * Tags occupy their own row below the message and ordinary footer. A bubble only as wide as its
+  * message text may be narrower than that row, so raise the body's minimum width to the wider row.
+  * This uses the plain View minimum width rather than `matchConstraintMinWidth`: the body container
+  * is `wrap_content` (not `MATCH_CONSTRAINT`) in every layout that hosts tags, and ConstraintLayout
+  * only honors `matchConstraintMinWidth` for MATCH_CONSTRAINT children. `View.minimumWidth` is
+  * honored by wrap_content measurement regardless of container type (FrameLayout, LinearLayout,
+  * ConstraintLayout all fold it into their own wrap_content result).
+  * The item is `layout_constrainedWidth`, so the minimum is capped by available space: a tag list
+  * wider than the screen wraps rather than overflowing the bubble.
    *
    * @return true if the minimum width changed, so another measure pass is needed.
    */
   private fun widenBubbleForTags(): Boolean {
-    val required = if (footerTags.visibility == View.VISIBLE) laidOutFooterWidth() + tagsWidth() else 0
-    val params = bodyContainer.layoutParams as? ConstraintLayout.LayoutParams ?: return false
+    val required = if (footerTags.visible) max(getFooterWidth(), tagsWidth()) else 0
 
-    if (params.matchConstraintMinWidth == required) {
+    if (bodyContainer.minimumWidth == required) {
       return false
     }
 
-    params.matchConstraintMinWidth = required
+    bodyContainer.minimumWidth = required
     return true
   }
 
-  /** Width the footer items take when they are laid out, ignoring the tags. */
-  private fun laidOutFooterWidth(): Int {
-    return footerViews
-      .filter { it.visibility != View.GONE }
-      .sumOf { it.footerWidth() + ViewUtil.getLeftMargin(it) + ViewUtil.getRightMargin(it) }
-  }
-
-  /**
-   * The room the footer row needs to sit underneath the body, which the tags can push past the
-   * footer's own line when they run to more than one line.
-   */
+  /** Height of the ordinary footer row, excluding the separate tag row. */
   private fun footerRowHeight(): Int {
-    val footerHeight = footerViews.filter { it.visible }.maxOfOrNull { it.measuredHeight } ?: 0
-    val tagsHeight = if (footerTags.visible) footerTags.measuredHeight else 0
+    return footerViews.filter { it.visible }.maxOfOrNull { it.measuredHeight } ?: 0
+  }
 
-    return max(footerHeight, tagsHeight)
+  /** Height reserved for the separate tag row. */
+  private fun tagRowHeight(): Int {
+    return if (footerTags.visible) footerTags.measuredHeight else 0
   }
 
   /**
-   * The width the tags need to sit on one line, read from the paint rather than from the view.
-   * A measured width is capped by whatever room the current bubble happens to leave, so trusting it
-   * would make this reservation agree with the very layout it is trying to widen.
+   * Separates the tag row from the ordinary footer when that footer occupies the bubble bottom.
+   *
+   * Both rows are bottom-anchored to the bubble, so without adjustment they would overlap at the
+   * very bottom. Tags must appear *after* (below) the ordinary footer, so the footer row - not the
+   * tags - is the one shifted up, leaving the tags at the true bottom of the reserved space.
+   */
+  private fun positionTagRow() {
+    val footerOffset = if (displayState == DisplayState.UNDERNEATH) tagRowHeight().toFloat() else 0f
+    footerViews.forEach { it.translationY = -footerOffset }
+    footerTags.translationY = 0f
+  }
+
+  /** Reserves a tag line even when the ordinary footer remains tucked into the message body. */
+  private fun reserveTagRow() {
+    body.padding(bottom = tagRowHeight())
+  }
+
+  /**
+   * The width the tag chips need to sit on one line.
+   *
+   * Measured from the spans rather than from the view: a measured width is capped by whatever room
+   * the current bubble happens to leave, so trusting it would make this reservation agree with the
+   * very layout it is trying to widen. Each chip already knows its own padding, so asking the spans
+   * keeps the two in step without duplicating the chip metrics here.
    */
   private fun tagsWidth(): Int {
     val text = footerTags.text
 
-    if (!footerTags.visible || text.isNullOrEmpty()) {
+    if (!footerTags.visible || text.isNullOrEmpty() || text !is Spanned) {
       return 0
     }
 
-    return ceil(footerTags.paint.measureText(text, 0, text.length)).toInt() +
-      footerTags.paddingStart +
-      footerTags.paddingEnd +
+    val chips = text.getSpans(0, text.length, MessageTagChipSpan::class.java)
+    if (chips.isEmpty()) {
+      return 0
+    }
+
+    val paint = footerTags.paint
+    val fontMetrics = paint.fontMetricsInt
+
+    val chipsWidth = chips.sumOf { chip ->
+      chip.getSize(paint, text, text.getSpanStart(chip), text.getSpanEnd(chip), fontMetrics)
+    }
+
+    // The chips are separated by a single space each.
+    val separatorsWidth = ((chips.size - 1) * paint.measureText(" ")).toInt()
+
+    return chipsWidth +
+      separatorsWidth +
       ViewUtil.getLeftMargin(footerTags) +
       ViewUtil.getRightMargin(footerTags)
   }

@@ -9,6 +9,7 @@ import android.content.Context
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.menu.ActionItem
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.recipients.Recipient
 import java.util.Locale
 import org.signal.core.ui.R as CoreUiR
@@ -39,7 +40,7 @@ object ReactionMenu {
     conversationMessage: ConversationMessage,
     isNonAdminInAnnouncementGroup: Boolean,
     canEditGroupInfo: Boolean,
-    tags: List<String>,
+    tags: List<MessageTag>,
     onAction: (ReactionMenuAction) -> Unit
   ): Menu {
     val menuState = MenuState.getMenuState(
@@ -57,15 +58,16 @@ object ReactionMenu {
     }
 
     // Local-only tags come first, since tagging is what this fork adds to the long press menu.
-    val appliedTags = conversationMessage.tags.map { it.lowercase(Locale.ROOT) }.toSet()
+    val appliedTags = conversationMessage.tags.map { it.name.lowercase(Locale.ROOT) }.toSet()
 
     for (tag in tags) {
-      val isApplied = appliedTags.contains(tag.lowercase(Locale.ROOT))
+      val isApplied = appliedTags.contains(tag.name.lowercase(Locale.ROOT))
 
       items += ActionItem(
         iconRes = if (isApplied) CoreUiR.drawable.symbol_check_circle_24 else R.drawable.symbol_tag_24,
-        title = tag,
-        action = { onAction(ReactionMenuAction.ToggleTag(tag)) }
+        title = tag.name,
+        color = tag.color,
+        action = { onAction(ReactionMenuAction.ToggleTag(tag.name)) }
       )
     }
 
