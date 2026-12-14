@@ -20,6 +20,8 @@ import com.bumptech.glide.RequestManager;
 
 import org.signal.core.ui.view.Stub;
 import org.thoughtcrime.securesms.R;
+import org.thoughtcrime.securesms.attachments.Attachment;
+import org.thoughtcrime.securesms.attachments.DatabaseAttachment;
 import org.thoughtcrime.securesms.components.transfercontrols.TransferControlView;
 import org.thoughtcrime.securesms.components.transfercontrols.TransferControls;
 import org.thoughtcrime.securesms.mms.Slide;
@@ -296,7 +298,9 @@ public class AlbumThumbnailView extends FrameLayout {
       cell.setPlayVideoClickListener(playVideoClickListener);
     }
     cell.setOnLongClickListener(defaultLongClickListener);
-    cell.setImageResource(requestManager, slide, showControls, false);
+    Attachment attachment = slide.asAttachment();
+    boolean mirror = attachment instanceof DatabaseAttachment && ((DatabaseAttachment) attachment).mirrored;
+    cell.setImageResource(requestManager, slide, showControls, false, mirror);
   }
 
   private int sizeClass(int size) {

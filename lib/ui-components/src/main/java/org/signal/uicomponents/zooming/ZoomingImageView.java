@@ -61,6 +61,7 @@ public class ZoomingImageView extends FrameLayout {
   private @Nullable OnZoomStateChangedListener zoomStateChangedListener;
 
   private boolean lastReportedZoomedIn;
+  private boolean mirrored;
 
   public ZoomingImageView(Context context) {
     this(context, null);
@@ -126,8 +127,22 @@ public class ZoomingImageView extends FrameLayout {
     void onZoomStateChanged(boolean isZoomedIn);
   }
 
+  /** Flips the displayed image horizontally without modifying the underlying file. */
+  public void setMirrored(boolean mirrored) {
+    this.mirrored = mirrored;
+    applyMirrored();
+  }
+
+  private void applyMirrored() {
+    float scaleX = mirrored ? -1f : 1f;
+    gifView.setScaleX(scaleX);
+    subsamplingImageView.setScaleX(scaleX);
+  }
+
   @SuppressLint("StaticFieldLeak")
   public void setImageUri(@NonNull RequestManager requestManager, @NonNull Uri uri, @NonNull String contentType, @NonNull Runnable onMediaReady) {
+    applyMirrored();
+
     if (ContentTypeUtil.isGif(contentType)) {
       Log.i(TAG, "Loading in gif image view...");
       setImageViewUri(requestManager, uri, onMediaReady);

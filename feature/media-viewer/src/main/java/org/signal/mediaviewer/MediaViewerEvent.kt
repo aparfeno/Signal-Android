@@ -66,6 +66,8 @@ sealed interface MediaViewerEvent {
 
   data object EditClicked : MediaViewerEvent
 
+  data class MirrorToggled(val attachmentId: AttachmentId) : MediaViewerEvent
+
   data object DeleteClicked : MediaViewerEvent
 
   data class RailItemClicked(val attachmentId: AttachmentId) : MediaViewerEvent

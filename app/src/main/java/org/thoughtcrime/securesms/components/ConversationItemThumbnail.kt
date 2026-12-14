@@ -21,6 +21,7 @@ import org.signal.core.ui.view.Stub
 import org.signal.core.util.dp
 import org.signal.core.util.getParcelableCompat
 import org.thoughtcrime.securesms.R
+import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.mms.Slide
 import org.thoughtcrime.securesms.mms.SlideClickListener
 import org.thoughtcrime.securesms.mms.SlidesClickedListener
@@ -244,8 +245,9 @@ class ConversationItemThumbnail @JvmOverloads constructor(
       state.applyState(thumbnail, album)
 
       val attachment = slides[0].asAttachment()
+      val mirror = attachment is DatabaseAttachment && attachment.mirrored
 
-      thumbnail.get().setImageResource(requestManager, slides[0], showControls, isPreview, attachment.width, attachment.height, missingThumbnailBackgroundColor)
+      thumbnail.get().setImageResource(requestManager, slides[0], showControls, isPreview, attachment.width, attachment.height, missingThumbnailBackgroundColor, mirror)
       touchDelegate = thumbnail.get().touchDelegate
     } else {
       state = state.copy(

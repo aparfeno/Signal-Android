@@ -27,9 +27,11 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
@@ -99,6 +101,7 @@ class MediaViewerViewModelTest {
     coEvery { repository.resolveMessageBodies(any(), any()) } returns emptyMap()
     coEvery { repository.getDeleteValidity(any()) } returns MediaViewerRepository.DeleteValidity(canDeleteForEveryone = false, isNoteToSelf = false)
     coEvery { repository.getMediaForEdit(any(), any()) } returns null
+    coEvery { repository.setMirrored(any(), any()) } just Runs
     coEvery { repository.getMessagePositionIntent(any(), any()) } returns Intent()
     every { repository.isOptimizedStorageEnabled() } returns false
     every { dataSource.findDisplayIndex(any<AttachmentId>()) } returns 0
@@ -698,6 +701,31 @@ class MediaViewerViewModelTest {
   }
 
   @Test
+  fun `mirror toggled flips the item and persists the new value`() = runTest(testDispatcher) {
+    val viewModel = createViewModel()
+    pagedFlow.value = listOf(createItem(1), createItem(2))
+
+    viewModel.onEvent(MediaViewerEvent.MirrorToggled(AttachmentId(1)))
+
+    assertThat(viewModel.state.value.items.first()!!.isMirrored).isTrue()
+    assertThat(viewModel.state.value.items.last()!!.isMirrored).isFalse()
+    coVerify { repository.setMirrored(AttachmentId(1), true) }
+  }
+
+  @Test
+  fun `mirror toggled twice restores the original state`() = runTest(testDispatcher) {
+    val viewModel = createViewModel()
+    pagedFlow.value = listOf(createItem(1))
+
+    viewModel.onEvent(MediaViewerEvent.MirrorToggled(AttachmentId(1)))
+    viewModel.onEvent(MediaViewerEvent.MirrorToggled(AttachmentId(1)))
+
+    assertThat(viewModel.state.value.items.first()!!.isMirrored).isFalse()
+    coVerify { repository.setMirrored(AttachmentId(1), true) }
+    coVerify { repository.setMirrored(AttachmentId(1), false) }
+  }
+
+  @Test
   fun `events and state never log caption or name text`() {
     val item = createItem(1)
     val state = MediaViewerState(items = listOf(item), messageBodies = mapOf(5L to StyledString("secret body")))
@@ -752,7 +780,8 @@ class MediaViewerViewModelTest {
     isVideoGif: Boolean = false,
     hasData: Boolean = true,
     messageId: Long = 5L,
-    threadId: Long = 1L
+    threadId: Long = 1L,
+    isMirrored: Boolean = false
   ): MediaViewerItem {
     return MediaViewerItem(
       attachmentId = AttachmentId(id),
@@ -773,7 +802,8 @@ class MediaViewerViewModelTest {
       fromDisplayName = "Miles",
       threadDisplayName = "Spider Friends",
       isThreadGroup = true,
-      isNoteToSelf = false
+      isNoteToSelf = false,
+      isMirrored = isMirrored
     )
   }
 }

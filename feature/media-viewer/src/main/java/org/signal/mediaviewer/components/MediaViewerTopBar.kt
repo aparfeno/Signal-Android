@@ -27,6 +27,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,6 +114,7 @@ internal fun MediaViewerTopBar(
     }
 
     OverflowMenu(
+      item = item,
       isDraft = isDraft,
       onEvent = onEvent
     )
@@ -194,6 +197,7 @@ private fun titleText(item: MediaViewerItem, showThread: Boolean): String {
 
 @Composable
 private fun OverflowMenu(
+  item: MediaViewerItem?,
   isDraft: Boolean,
   onEvent: (MediaViewerEvent) -> Unit
 ) {
@@ -231,6 +235,37 @@ private fun OverflowMenu(
         },
         modifier = Modifier.testTag(MediaViewerScreenTestTags.MENU_SAVE)
       )
+
+      if (!isDraft && item != null && !item.isVideo) {
+        DropdownMenus.Item(
+          leadingIconResId = CoreUiR.drawable.symbol_flip_24,
+          text = {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(
+                text = stringResource(R.string.MediaViewerScreen__mirror),
+                modifier = Modifier.weight(1f)
+              )
+              if (item.isMirrored) {
+                Icon(
+                  painter = painterResource(CoreUiR.drawable.symbol_check_24),
+                  contentDescription = null,
+                  modifier = Modifier.size(24.dp)
+                )
+              }
+            }
+          },
+          onClick = {
+            controller.hide()
+            onEvent(MediaViewerEvent.MirrorToggled(item.attachmentId))
+          },
+          modifier = Modifier
+            .testTag(MediaViewerScreenTestTags.MENU_MIRROR)
+            .semantics { toggleableState = if (item.isMirrored) ToggleableState.On else ToggleableState.Off }
+        )
+      }
 
       if (!isDraft) {
         DropdownMenus.Item(

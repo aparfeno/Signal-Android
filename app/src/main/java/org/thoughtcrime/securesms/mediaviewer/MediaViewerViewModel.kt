@@ -147,6 +147,7 @@ class MediaViewerViewModel(
       is MediaViewerEvent.ForwardClicked -> applyForwardClicked()
       is MediaViewerEvent.SaveClicked -> applySaveClicked()
       is MediaViewerEvent.EditClicked -> applyEditClicked()
+      is MediaViewerEvent.MirrorToggled -> applyMirrorToggled(event)
       is MediaViewerEvent.DeleteClicked -> applyDeleteClicked()
       is MediaViewerEvent.DeleteForEveryoneValidityResolved -> applyDeleteForEveryoneValidityResolved(event)
       is MediaViewerEvent.DeleteConfirmed -> applyDeleteConfirmed(event)
@@ -328,6 +329,23 @@ class MediaViewerViewModel(
         _actions.send(MediaViewerAction.ShowToast(R.string.MediaPreviewFragment_edit_media_error))
       }
     }
+  }
+
+  private suspend fun applyMirrorToggled(event: MediaViewerEvent.MirrorToggled) {
+    val item = _state.value.items.firstOrNull { it?.attachmentId == event.attachmentId } ?: return
+    val mirrored = !item.isMirrored
+    _state.update { state ->
+      state.copy(
+        items = state.items.map { existing ->
+          if (existing != null && existing.attachmentId == event.attachmentId) {
+            existing.copy(isMirrored = mirrored)
+          } else {
+            existing
+          }
+        }
+      )
+    }
+    repository.setMirrored(event.attachmentId, mirrored)
   }
 
   private fun applyDeleteClicked() {

@@ -184,6 +184,7 @@ class AttachmentTable(
     const val OFFLOAD_RESTORED_AT = "offload_restored_at"
     const val QUOTE_TARGET_CONTENT_TYPE = "quote_target_content_type"
     const val METADATA_ID = "metadata_id"
+    const val MIRRORED = "mirrored"
 
     private const val DIRECTORY = "parts"
 
@@ -238,7 +239,8 @@ class AttachmentTable(
       THUMBNAIL_RESTORE_STATE,
       ARCHIVE_TRANSFER_STATE,
       ARCHIVE_THUMBNAIL_TRANSFER_STATE,
-      ATTACHMENT_UUID
+      ATTACHMENT_UUID,
+      MIRRORED
     )
 
     private val PROJECTION_WITH_METADATA = PROJECTION.map { if (it == ID) "$TABLE_NAME.$ID" else it }.toTypedArray() + AttachmentMetadataTable.PROJECTION
@@ -288,7 +290,8 @@ class AttachmentTable(
         $OFFLOAD_RESTORED_AT INTEGER DEFAULT 0,
         $QUOTE_TARGET_CONTENT_TYPE TEXT DEFAULT NULL,
         $ARCHIVE_THUMBNAIL_TRANSFER_STATE INTEGER DEFAULT ${ArchiveTransferState.NONE.value},
-        $METADATA_ID INTEGER DEFAULT NULL REFERENCES ${AttachmentMetadataTable.TABLE_NAME} (${AttachmentMetadataTable.ID})
+        $METADATA_ID INTEGER DEFAULT NULL REFERENCES ${AttachmentMetadataTable.TABLE_NAME} (${AttachmentMetadataTable.ID}),
+        $MIRRORED INTEGER DEFAULT 0
       )
       """
 
@@ -2411,6 +2414,21 @@ class AttachmentTable(
       .readToSingleLong()
   }
 
+  fun setMirrored(attachmentId: AttachmentId, mirrored: Boolean) {
+    val mmsId = getMessageId(attachmentId)
+
+    writableDatabase
+      .update(TABLE_NAME)
+      .values(MIRRORED to if (mirrored) 1 else 0)
+      .where("$ID = ?", attachmentId.id)
+      .run()
+
+    AppDependencies.databaseObserver.notifyAttachmentUpdatedObservers()
+    if (mmsId > 0) {
+      AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(mmsId))
+    }
+  }
+
   fun updateMessageId(attachmentIds: Collection<AttachmentId>, mmsId: Long, isStory: Boolean) {
     writableDatabase.withinTransaction { db ->
       val values = ContentValues(2).apply {
@@ -3924,7 +3942,8 @@ class AttachmentTable(
       archiveTransferState = ArchiveTransferState.deserialize(cursor.requireInt(ARCHIVE_TRANSFER_STATE)),
       archiveThumbnailTransferState = ArchiveTransferState.deserialize(cursor.requireInt(ARCHIVE_THUMBNAIL_TRANSFER_STATE)),
       uuid = UuidUtil.parseOrNull(cursor.requireString(ATTACHMENT_UUID)),
-      metadata = AttachmentMetadataTable.getMetadata(cursor)
+      metadata = AttachmentMetadataTable.getMetadata(cursor),
+      mirrored = cursor.getColumnIndex(MIRRORED) != -1 && cursor.requireBoolean(MIRRORED)
     )
   }
 

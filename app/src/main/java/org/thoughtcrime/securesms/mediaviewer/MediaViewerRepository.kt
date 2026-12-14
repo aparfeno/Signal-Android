@@ -170,6 +170,12 @@ object MediaViewerRepository {
     return SignalStore.backup.optimizeStorage
   }
 
+  suspend fun setMirrored(attachmentId: AttachmentId, mirrored: Boolean) {
+    withContext(SignalDispatchers.Default) {
+      SignalDatabase.attachments.setMirrored(attachmentId, mirrored)
+    }
+  }
+
   suspend fun attachmentExists(attachmentId: AttachmentId): Boolean {
     return withContext(SignalDispatchers.Default) {
       SignalDatabase.attachments.getAttachment(attachmentId) != null

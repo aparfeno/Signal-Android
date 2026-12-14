@@ -134,6 +134,7 @@ internal fun MediaTable.MediaRecord.toMediaViewerItem(context: Context): MediaVi
     fromDisplayName = Recipient.resolved(recipientId).getDisplayName(context),
     threadDisplayName = threadRecipient.getDisplayName(context),
     isThreadGroup = threadRecipient.isGroup,
-    isNoteToSelf = isOutgoing && threadRecipient.isSelf
+    isNoteToSelf = isOutgoing && threadRecipient.isSelf,
+    isMirrored = attachment.mirrored
   )
 }

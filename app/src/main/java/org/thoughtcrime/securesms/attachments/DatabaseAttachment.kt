@@ -47,6 +47,9 @@ class DatabaseAttachment : Attachment {
   @JvmField
   val metadata: AttachmentMetadata?
 
+  @JvmField
+  val mirrored: Boolean
+
   private val hasThumbnail: Boolean
   val displayOrder: Int
 
@@ -86,7 +89,8 @@ class DatabaseAttachment : Attachment {
     archiveThumbnailTransferState: AttachmentTable.ArchiveTransferState,
     uuid: UUID?,
     quoteTargetContentType: String?,
-    metadata: AttachmentMetadata?
+    metadata: AttachmentMetadata?,
+    mirrored: Boolean = false
   ) : super(
     contentType = contentType,
     transferState = transferProgress,
@@ -124,6 +128,7 @@ class DatabaseAttachment : Attachment {
     this.archiveTransferState = archiveTransferState
     this.archiveThumbnailTransferState = archiveThumbnailTransferState
     this.metadata = metadata
+    this.mirrored = mirrored
   }
 
   constructor(parcel: Parcel) : super(parcel) {
@@ -138,6 +143,7 @@ class DatabaseAttachment : Attachment {
     archiveTransferState = AttachmentTable.ArchiveTransferState.deserialize(parcel.readInt())
     archiveThumbnailTransferState = AttachmentTable.ArchiveTransferState.deserialize(parcel.readInt())
     metadata = ParcelCompat.readParcelable(parcel, AttachmentMetadata::class.java.classLoader, AttachmentMetadata::class.java)
+    mirrored = ParcelUtil.readBoolean(parcel)
   }
 
   override fun writeToParcel(dest: Parcel, flags: Int) {
@@ -153,6 +159,7 @@ class DatabaseAttachment : Attachment {
     dest.writeInt(archiveTransferState.value)
     dest.writeInt(archiveThumbnailTransferState.value)
     dest.writeParcelable(metadata, 0)
+    ParcelUtil.writeBoolean(dest, mirrored)
   }
 
   override val uri: Uri?

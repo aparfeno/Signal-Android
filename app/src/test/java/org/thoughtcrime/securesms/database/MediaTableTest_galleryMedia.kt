@@ -18,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.util.logging.Log
 import org.signal.core.util.requireLong
 import org.thoughtcrime.securesms.database.MediaTable.Sorting
@@ -445,6 +446,23 @@ class MediaTableTest_galleryMedia {
     assertThat(SignalDatabase.media.getViewableGalleryMediaForAttachment(threadId, target)?.attachment?.attachmentId?.id).isEqualTo(target)
     assertThat(SignalDatabase.media.getViewableGalleryMediaForAttachment(threadId, nonViewable)).isNull()
     assertThat(SignalDatabase.media.getViewableGalleryMediaPositionAndCount(threadId, Sorting.Newest, nonViewable)).isNull()
+  }
+
+  @Test
+  fun `given mirrored attachments, when I read gallery media, then the mirrored flag is read from the query`() {
+    val threadId = fixtures.createThread()
+    val messageId = fixtures.insertMessage(threadId)
+    val mirroredId = fixtures.insertAttachment(messageId)
+    val plainId = fixtures.insertAttachment(messageId)
+    SignalDatabase.attachments.setMirrored(AttachmentId(mirroredId), true)
+
+    val galleryRecords = SignalDatabase.media.getGalleryMediaForThread(threadId, Sorting.Newest).readRecords().associateBy { it.attachment!!.attachmentId }
+    val viewableRecords = SignalDatabase.media.getViewableGalleryMediaForThread(threadId, Sorting.Newest).associateBy { it.attachment!!.attachmentId }
+
+    assertThat(galleryRecords.getValue(AttachmentId(mirroredId)).attachment!!.mirrored).isEqualTo(true)
+    assertThat(galleryRecords.getValue(AttachmentId(plainId)).attachment!!.mirrored).isEqualTo(false)
+    assertThat(viewableRecords.getValue(AttachmentId(mirroredId)).attachment!!.mirrored).isEqualTo(true)
+    assertThat(viewableRecords.getValue(AttachmentId(plainId)).attachment!!.mirrored).isEqualTo(false)
   }
 
   @Test

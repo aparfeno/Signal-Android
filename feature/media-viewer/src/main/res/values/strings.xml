@@ -61,4 +61,6 @@
   <string name="MediaViewerScreen__album_rail_thumbnail">Media thumbnail</string>
   <!-- Time left in the playing video, shown at the end of the seek bar. %1$s is the remaining time, e.g. 0:38. The leading minus sign marks it as a countdown. -->
   <string name="MediaViewerScreen__remaining_time">−%1$s</string>
+  <!-- Overflow menu item that flips the displayed photo horizontally -->
+  <string name="MediaViewerScreen__mirror">Mirror</string>
 </resources>

@@ -21,6 +21,7 @@ import org.signal.paging.PagedDataSource
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.GalleryMediaFixtures
 import org.thoughtcrime.securesms.database.MediaTable
+import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.testutil.RecipientTestRule
 import org.thoughtcrime.securesms.testutil.SystemOutLogger
 
@@ -79,6 +80,20 @@ class MediaViewerPagedDataSourceTest {
         assertThat(loaded[displayIndex], name = "leftIsRecent=$leftIsRecent anchor=$anchor").isEqualTo(anchor)
       }
     }
+  }
+
+  @Test
+  fun `given a mirrored attachment, when I load the page, then the mirrored flag comes from the media record query`() {
+    val threadId = fixtures.createThread()
+    val mirroredId = fixtures.insertAttachment(fixtures.insertMessage(threadId))
+    val plainId = fixtures.insertAttachment(fixtures.insertMessage(threadId))
+    SignalDatabase.attachments.setMirrored(AttachmentId(mirroredId), true)
+    val source = createSource(threadId, leftIsRecent = true)
+
+    val loaded = source.load(0, 2, 2, cancellationSignal).associateBy { it.attachmentId }
+
+    assertThat(loaded.getValue(AttachmentId(mirroredId)).isMirrored).isEqualTo(true)
+    assertThat(loaded.getValue(AttachmentId(plainId)).isMirrored).isEqualTo(false)
   }
 
   @Test

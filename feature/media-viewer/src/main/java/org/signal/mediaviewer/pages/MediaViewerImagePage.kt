@@ -42,6 +42,7 @@ internal fun MediaViewerImagePage(
       view.setOnClickListener { onEvent(MediaViewerEvent.MediaTapped) }
       view.setOnGainmapDetectedListener { onEvent(MediaViewerEvent.HdrDetected(item.uri)) }
       view.setOnZoomStateChangedListener { onEvent(MediaViewerEvent.ImageZoomChanged(item.attachmentId, it)) }
+      view.setMirrored(item.isMirrored)
 
       if (view.tag != item.uri) {
         view.tag = item.uri

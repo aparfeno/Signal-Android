@@ -41,7 +41,8 @@ data class MediaViewerItem(
   val fromDisplayName: String,
   val threadDisplayName: String,
   val isThreadGroup: Boolean,
-  val isNoteToSelf: Boolean
+  val isNoteToSelf: Boolean,
+  val isMirrored: Boolean = false
 ) {
   val isVideo: Boolean get() = ContentTypeUtil.isVideoType(contentType)
 

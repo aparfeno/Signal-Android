@@ -172,6 +172,19 @@ class MediaViewerRepositoryTest {
     assertThat(validity.isNoteToSelf).isFalse()
   }
 
+  @Test
+  fun `setMirrored persists the mirrored state on the attachment`() = runTest(testDispatcher) {
+    val contact = recipients.createRecipient("Media Receiver")
+    val messageId = recipients.insertOutgoingMessage(contact)
+    val attachmentId = AttachmentId(insertAttachment(messageId))
+
+    repository.setMirrored(attachmentId, true)
+    assertThat(SignalDatabase.attachments.getAttachment(attachmentId)!!.mirrored).isTrue()
+
+    repository.setMirrored(attachmentId, false)
+    assertThat(SignalDatabase.attachments.getAttachment(attachmentId)!!.mirrored).isFalse()
+  }
+
   private fun createArgs(threadId: Long, contact: RecipientId, sorting: Sorting, leftIsRecent: Boolean): MediaIntentFactory.MediaPreviewArgs {
     return MediaIntentFactory.MediaPreviewArgs(
       threadId = threadId,

@@ -6,6 +6,7 @@
 package org.signal.mediaviewer
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.os.Looper
 import androidx.activity.OnBackPressedDispatcher
@@ -13,6 +14,8 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -229,6 +232,84 @@ class MediaViewerScreenTest {
   }
 
   @Test
+  fun givenAnImage_whenITapMirror_thenIExpectMirrorToggled() {
+    setContent(createState())
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR).performClick()
+
+    assertThat(events).contains(MediaViewerEvent.MirrorToggled(AttachmentId(1)))
+  }
+
+  @Test
+  fun givenAVideo_thenIExpectNoMirrorMenuItem() {
+    setContent(
+      createState(items = listOf(createItem(1, contentType = "video/mp4"))),
+      playbackController = fixedStateController(PlaybackUiState(isAttached = true, durationMs = 20_000))
+    )
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun givenDraft_whenMenuOpened_thenMirrorItemIsHidden() {
+    setContent(createState(isDraft = true))
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun givenAnImageGif_whenMenuOpened_thenMirrorItemIsVisible() {
+    setContent(createState(items = listOf(createItem(1, contentType = "image/gif"))))
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR).assertIsDisplayed()
+  }
+
+  @Test
+  fun givenAVideoGif_whenMenuOpened_thenMirrorItemIsHidden() {
+    setContent(
+      createState(items = listOf(createItem(1, contentType = "video/mp4", isVideoGif = true))),
+      playbackController = fixedStateController(PlaybackUiState(isAttached = true, durationMs = 20_000))
+    )
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun givenAMirroredImage_thenIExpectTheMirrorMenuItemChecked() {
+    val mirrorLabel = ApplicationProvider.getApplicationContext<Context>().getString(R.string.MediaViewerScreen__mirror)
+    setContent(createState(items = listOf(createItem(1, isMirrored = true))))
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR)
+      .assertTextEquals(mirrorLabel)
+      .assertIsOn()
+    composeTestRule.onNodeWithContentDescription(mirrorLabel, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun givenAnUnmirroredImage_thenIExpectTheMirrorMenuItemUnchecked() {
+    val mirrorLabel = ApplicationProvider.getApplicationContext<Context>().getString(R.string.MediaViewerScreen__mirror)
+    setContent(createState())
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.OVERFLOW_BUTTON).performClick()
+
+    composeTestRule.onNodeWithTag(MediaViewerScreenTestTags.MENU_MIRROR)
+      .assertTextEquals(mirrorLabel)
+      .assertIsOff()
+    composeTestRule.onNodeWithContentDescription(mirrorLabel, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
   fun givenAnImage_whenITapShareAndForward_thenIExpectEvents() {
     setContent(createState())
 
@@ -428,7 +509,9 @@ class MediaViewerScreenTest {
   private fun createItem(
     id: Long,
     contentType: String = "image/jpeg",
-    caption: String? = null
+    caption: String? = null,
+    isMirrored: Boolean = false,
+    isVideoGif: Boolean = false
   ): MediaViewerItem {
     return MediaViewerItem(
       attachmentId = AttachmentId(id),
@@ -436,7 +519,7 @@ class MediaViewerScreenTest {
       playbackUri = Uri.parse("content://org.thoughtcrime.securesms/part/$id"),
       contentType = contentType,
       size = 100L,
-      isVideoGif = false,
+      isVideoGif = isVideoGif,
       hasData = true,
       transferNeeded = false,
       messageId = 5L,
@@ -449,7 +532,8 @@ class MediaViewerScreenTest {
       fromDisplayName = "Miles",
       threadDisplayName = "Spider Friends",
       isThreadGroup = true,
-      isNoteToSelf = false
+      isNoteToSelf = false,
+      isMirrored = isMirrored
     )
   }
 }
