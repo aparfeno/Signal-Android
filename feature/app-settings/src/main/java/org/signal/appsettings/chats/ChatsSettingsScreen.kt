@@ -39,10 +39,12 @@ object ChatsSettingsTestTags {
   const val ROW_USE_ADDRESS_BOOK = "row-use-address-book"
   const val ROW_KEEP_MUTED_CHATS_ARCHIVED = "row-keep-muted-chats-archived"
   const val ROW_CHAT_FOLDERS = "row-chat-folders"
+  const val ROW_MESSAGE_TAGS = "row-message-tags"
   const val ROW_EXPORT_CHAT_HISTORY = "row-export-chat-history"
   const val ROW_EXPORT_PROGRESS = "row-export-progress"
   const val ROW_USE_SYSTEM_EMOJI = "row-use-system-emoji"
   const val ROW_ENTER_KEY_SENDS = "row-enter-key-sends"
+  const val ROW_USE_BLUETOOTH_MIC = "row-use-bluetooth-mic"
   const val DIALOG_CHOOSE_A_FOLDER = "dialog-choose-a-folder"
   const val DIALOG_EXPORT_COMPLETE = "dialog-export-complete"
 }
@@ -132,6 +134,25 @@ fun ChatsSettingsScreen(
       }
 
       item {
+        Texts.SectionHeader(stringResource(R.string.ChatsSettingsFragment__voice_and_video_messages))
+      }
+
+      item {
+        Rows.ToggleRow(
+          modifier = Modifier.testTag(ChatsSettingsTestTags.ROW_USE_BLUETOOTH_MIC),
+          text = stringResource(R.string.ChatsSettingsFragment__use_bluetooth_microphone),
+          label = stringResource(R.string.ChatsSettingsFragment__record_voice_and_video_messages_with_a_connected_bluetooth_microphone),
+          enabled = state.isRegisteredAndUpToDate(),
+          checked = state.useBluetoothMicForRecording,
+          onCheckChanged = { onEvent(ChatsSettingsEvents.UseBluetoothMicForRecordingChanged(it)) }
+        )
+      }
+
+      item {
+        Dividers.Default()
+      }
+
+      item {
         Texts.SectionHeader(stringResource(R.string.ChatsSettingsFragment__chat_folders))
       }
 
@@ -154,6 +175,20 @@ fun ChatsSettingsScreen(
             onClick = { onEvent(ChatsSettingsEvents.ChatFoldersClicked) }
           )
         }
+      }
+
+      item {
+        Dividers.Default()
+      }
+
+      item {
+        Rows.TextRow(
+          modifier = Modifier.testTag(ChatsSettingsTestTags.ROW_MESSAGE_TAGS),
+          text = stringResource(R.string.ChatsSettingsFragment__message_tags),
+          label = stringResource(R.string.ChatsSettingsFragment__message_tags_summary),
+          enabled = state.isRegisteredAndUpToDate(),
+          onClick = { onEvent(ChatsSettingsEvents.MessageTagsClicked) }
+        )
       }
 
       if (state.isPlaintextExportEnabled) {

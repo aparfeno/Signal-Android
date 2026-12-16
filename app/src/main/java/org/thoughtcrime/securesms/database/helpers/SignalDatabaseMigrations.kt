@@ -195,6 +195,8 @@ import org.thoughtcrime.securesms.database.helpers.migration.V339_WidenMessageTh
 import org.thoughtcrime.securesms.database.helpers.migration.V340_ProfileAvatarFullUrl
 import org.thoughtcrime.securesms.database.helpers.migration.V341_AddProfileEtagToRecipientTable
 import org.thoughtcrime.securesms.database.helpers.migration.V342_AddMirroredColumnToAttachmentTable
+import org.thoughtcrime.securesms.database.helpers.migration.V343_AddMessageTagsTables
+import org.thoughtcrime.securesms.database.helpers.migration.V344_AddMessageTagColors
 import org.thoughtcrime.securesms.database.SQLiteDatabase as SignalSqliteDatabase
 
 /**
@@ -397,10 +399,12 @@ object SignalDatabaseMigrations {
     339 to V339_WidenMessageThreadDateIndex,
     340 to V340_ProfileAvatarFullUrl,
     341 to V341_AddProfileEtagToRecipientTable,
-    342 to V342_AddMirroredColumnToAttachmentTable
+    342 to V342_AddMirroredColumnToAttachmentTable,
+    343 to V343_AddMessageTagsTables,
+    344 to V344_AddMessageTagColors
   )
 
-  const val DATABASE_VERSION = 342
+  const val DATABASE_VERSION = 344
 
   @JvmStatic
   fun migrate(context: Application, db: SignalSqliteDatabase, oldVersion: Int, newVersion: Int) {

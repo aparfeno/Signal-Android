@@ -63,6 +63,7 @@ class ChatsSettingsViewModelTest {
 
     every { ChatsSettingsRepository.isLinkPreviewsEnabled() } returns true
     every { ChatsSettingsRepository.isAutoplayStickersAndGifsEnabled() } returns true
+    every { ChatsSettingsRepository.isBluetoothMicForRecordingEnabled() } returns false
     every { ChatsSettingsRepository.isPreferSystemContactPhotos() } returns false
     every { ChatsSettingsRepository.isKeepMutedChatsArchived() } returns false
     every { ChatsSettingsRepository.isPreferSystemEmoji() } returns false
@@ -75,6 +76,7 @@ class ChatsSettingsViewModelTest {
     every { ChatsSettingsRepository.observePlaintextExportProgress() } returns plaintextExportProgress
     every { ChatsSettingsRepository.setLinkPreviewsEnabled(any()) } just Runs
     every { ChatsSettingsRepository.setAutoplayStickersAndGifsEnabled(any()) } just Runs
+    every { ChatsSettingsRepository.setBluetoothMicForRecordingEnabled(any()) } just Runs
     every { ChatsSettingsRepository.setPreferSystemContactPhotos(any()) } just Runs
     every { ChatsSettingsRepository.setKeepMutedChatsArchived(any()) } just Runs
     every { ChatsSettingsRepository.setPreferSystemEmoji(any()) } just Runs
@@ -131,6 +133,16 @@ class ChatsSettingsViewModelTest {
 
     assertThat(viewModel.state.value.shouldAutoplayStickersAndGifs).isFalse()
     verify { ChatsSettingsRepository.setAutoplayStickersAndGifsEnabled(false) }
+  }
+
+  @Test
+  fun `UseBluetoothMicForRecordingChanged updates state and writes through`() = runTest(testDispatcher) {
+    val viewModel = createViewModel()
+
+    viewModel.onEvent(ChatsSettingsEvents.UseBluetoothMicForRecordingChanged(true))
+
+    assertThat(viewModel.state.value.useBluetoothMicForRecording).isTrue()
+    verify { ChatsSettingsRepository.setBluetoothMicForRecordingEnabled(true) }
   }
 
   @Test
@@ -291,6 +303,15 @@ class ChatsSettingsViewModelTest {
     viewModel.onEvent(ChatsSettingsEvents.ChatFoldersClicked)
 
     assertThat(navigationEvents).containsExactly(AppSettingsNavigationEvent.NavigateToScreen(AppSettingsRoute.ChatFoldersRoute.ChatFolders))
+  }
+
+  @Test
+  fun `MessageTagsClicked opens message tags`() = runTest(testDispatcher) {
+    val viewModel = createViewModel()
+
+    viewModel.onEvent(ChatsSettingsEvents.MessageTagsClicked)
+
+    assertThat(navigationEvents).containsExactly(AppSettingsNavigationEvent.NavigateToScreen(AppSettingsRoute.ChatsRoute.MessageTags))
   }
 
   private fun createViewModel(): ChatsSettingsViewModel {

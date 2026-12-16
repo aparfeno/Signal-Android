@@ -101,6 +101,7 @@ class SettingsValues internal constructor(store: KeyValueStore, private val cont
     private const val MEDIA_DOWNLOAD_ROAMING = "settings.media.download.roaming"
     private const val AUTOPLAY_STICKERS_AND_GIFS = "settings.chats.autoplayStickersAndGifs"
     private const val ASSISTANT_SCREEN_SECURITY_DECLINED_AT = "settings.assistant.screen.security.declined.at"
+    private const val USE_BLUETOOTH_MIC_FOR_RECORDING = "settings.recording.useBluetoothMicrophone"
 
     const val SCREEN_SECURITY_ENABLED = "settings.screen.security.enabled"
     const val INCOGNITO_KEYBOARD_ENABLED = "settings.incognito.keyboard.enabled"
@@ -194,6 +195,12 @@ class SettingsValues internal constructor(store: KeyValueStore, private val cont
   var isLinkPreviewsEnabled: Boolean by booleanValue(LINK_PREVIEWS, false)
 
   var isAutoplayStickersAndGifsEnabled: Boolean by booleanValue(AUTOPLAY_STICKERS_AND_GIFS, true)
+
+  /**
+   * When enabled, voice and video message recordings are captured from the microphone of a connected Bluetooth
+   * headset (when one is available) instead of the built-in microphone.
+   */
+  var isBluetoothMicForRecordingEnabled: Boolean by booleanValue(USE_BLUETOOTH_MIC_FOR_RECORDING, false)
 
   var keepMessagesDuration: KeepMessagesDuration
     get() = KeepMessagesDuration.fromId(getInteger(KEEP_MESSAGES_DURATION, 0))

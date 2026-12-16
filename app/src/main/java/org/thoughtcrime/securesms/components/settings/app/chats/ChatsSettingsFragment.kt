@@ -18,6 +18,7 @@ class ChatsSettingsFragment : ComposeFragment() {
   private fun navigateToScreen(route: AppSettingsRoute) {
     when (route) {
       AppSettingsRoute.ChatFoldersRoute.ChatFolders -> findNavController().safeNavigate(R.id.action_chatsSettingsFragment_to_chatFoldersFragment)
+      AppSettingsRoute.ChatsRoute.MessageTags -> findNavController().safeNavigate(R.id.action_chatsSettingsFragment_to_messageTagsSettingsFragment)
       else -> error("Unexpected route: ${route.javaClass.name}")
     }
   }

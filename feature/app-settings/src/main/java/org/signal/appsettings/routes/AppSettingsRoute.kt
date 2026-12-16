@@ -376,6 +376,9 @@ sealed interface AppSettingsRoute : Parcelable, DetailNavKey {
   sealed interface ChatsRoute : AppSettingsRoute {
     @Serializable
     data object Chats : ChatsRoute
+
+    @Serializable
+    data object MessageTags : ChatsRoute
   }
 
   @Serializable

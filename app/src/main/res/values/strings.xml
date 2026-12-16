@@ -8569,5 +8569,39 @@
     <!-- Dialog body shown when the recovery key change limit is exhausted and the user does not have backups enabled. -->
     <string name="BackupKeyRotationDialogs__limit_exceeded_body_no_backups">You\'ve exhausted the number of new keys you can create. You will be able to create a new recovery key in 7 days.</string>
 
+    <!-- Local-only message tags feature. -->
+    <string name="message_tags__menu_filter_by_tag">Filter by tag</string>
+    <string name="message_tags__menu_scroll_to_top">Scroll to top</string>
+    <string name="message_tags__menu_tag_message">Tag message</string>
+    <string name="message_tags__menu_new_tag">New tag</string>
+    <string name="message_tags__filter_dialog_title">Filter by tag</string>
+    <string name="message_tags__filter_all">Show all messages</string>
+    <string name="message_tags__filter_empty">You haven\'t created any tags yet.</string>
+    <string name="message_tags__filtered_toast">Showing messages tagged %1$s</string>
+    <string name="message_tags__filter_cleared_toast">Showing all messages</string>
+    <string name="message_tags__sheet_title">Tags</string>
+    <string name="message_tags__sheet_hint">Add a tag</string>
+    <string name="message_tags__sheet_add">Add</string>
+    <string name="message_tags__sheet_save">Save</string>
+    <string name="message_tags__sheet_empty">No tags yet. Type one below to create it.</string>
+    <string name="message_tags__new_tag_title">New tag</string>
+    <string name="message_tags__new_tag_hint">Tag name</string>
+    <string name="message_tags__new_tag_invalid">Enter a tag name</string>
+    <string name="message_tags__delete_tag">Delete tag</string>
+    <string name="message_tags__delete_tag_confirm">Delete the tag %1$s? It will be removed from every message.</string>
+    <string name="message_tags__settings_title">Tags</string>
+    <string name="message_tags__settings_empty">You haven\'t created any tags yet.</string>
+    <string name="message_tags__settings_color_title">Tag color</string>
+    <plurals name="message_tags__settings_message_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <string name="message_tags__delete">Delete</string>
+    <string name="message_tags__cancel">Cancel</string>
+    <string name="message_tags__tag_indicator">Tags: %1$s</string>
+
+    <!-- Shown when the user has asked to record with a Bluetooth microphone but we do not have Bluetooth permission -->
+    <string name="VoiceMessageRecordingDelegate__bluetooth_permission_denied">Bluetooth permission is required to record with your Bluetooth microphone. Falling back to the device microphone.</string>
+
     <!-- EOF -->
 </resources>

@@ -9,7 +9,9 @@ import android.content.Context
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.menu.ActionItem
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.recipients.Recipient
+import java.util.Locale
 import org.signal.core.ui.R as CoreUiR
 
 /**
@@ -28,13 +30,18 @@ object ReactionMenu {
     val canReact: Boolean
   )
 
+  /**
+   * @param tags Every locally-created tag, which are offered at the top of the menu. Local-only
+   *             feature; passed in rather than read here so the menu can be built synchronously.
+   */
   fun of(
     context: Context,
     conversationRecipient: Recipient,
     conversationMessage: ConversationMessage,
     isNonAdminInAnnouncementGroup: Boolean,
     canEditGroupInfo: Boolean,
-    onAction: (ReactionAction) -> Unit
+    tags: List<MessageTag>,
+    onAction: (ReactionMenuAction) -> Unit
   ): Menu {
     val menuState = MenuState.getMenuState(
       conversationRecipient,
@@ -47,8 +54,29 @@ object ReactionMenu {
     val items = mutableListOf<ActionItem>()
 
     fun add(iconRes: Int, titleRes: Int, action: ReactionAction) {
-      items += ActionItem(iconRes = iconRes, title = context.getString(titleRes), action = { onAction(action) })
+      items += ActionItem(iconRes = iconRes, title = context.getString(titleRes), action = { onAction(ReactionMenuAction.Standard(action)) })
     }
+
+    // Local-only tags come first, since tagging is what this fork adds to the long press menu.
+    val appliedTags = conversationMessage.tags.map { it.name.lowercase(Locale.ROOT) }.toSet()
+
+    for (tag in tags) {
+      val isApplied = appliedTags.contains(tag.name.lowercase(Locale.ROOT))
+
+      items += ActionItem(
+        iconRes = R.drawable.symbol_tag_24,
+        title = tag.name,
+        color = tag.color,
+        isChecked = isApplied,
+        action = { onAction(ReactionMenuAction.ToggleTag(tag.name)) }
+      )
+    }
+
+    items += ActionItem(
+      iconRes = CoreUiR.drawable.symbol_plus_24,
+      title = context.getString(R.string.message_tags__menu_new_tag),
+      action = { onAction(ReactionMenuAction.NewTag) }
+    )
 
     if (menuState.shouldShowReplyAction()) {
       add(CoreUiR.drawable.symbol_reply_24, R.string.conversation_selection__menu_reply, ReactionAction.REPLY)

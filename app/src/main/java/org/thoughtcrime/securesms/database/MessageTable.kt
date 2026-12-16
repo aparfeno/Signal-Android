@@ -331,6 +331,17 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     const val INDEX_LINK_PREVIEW_DATE = "message_link_preview_date_index"
     private const val INDEX_THREAD_COUNT = "message_thread_count_index"
     private const val INDEX_THREAD_UNREAD_COUNT = "message_thread_unread_count_index"
+
+    /**
+     * Restricts a message query to only those messages carrying the tag bound at this position.
+     * Local-only message tag feature.
+     */
+    private const val TAG_FILTER_SUBQUERY = "$ID IN (" +
+      "SELECT ${MessageTagsTable.LINK_TABLE_NAME}.${MessageTagsTable.MESSAGE_ID} " +
+      "FROM ${MessageTagsTable.LINK_TABLE_NAME} " +
+      "INNER JOIN ${MessageTagsTable.TAG_TABLE_NAME} ON ${MessageTagsTable.TAG_TABLE_NAME}.${MessageTagsTable.ID} = ${MessageTagsTable.LINK_TABLE_NAME}.${MessageTagsTable.TAG_ID} " +
+      "WHERE ${MessageTagsTable.TAG_TABLE_NAME}.${MessageTagsTable.NAME} = ? COLLATE NOCASE)"
+
     private const val INDEX_STORY_TYPE = "message_story_type_index"
     private const val INDEX_PARENT_STORY_ID = "message_parent_story_id_index"
     private const val INDEX_ARCHIVED_STORY = "message_story_archived_index"
@@ -2023,11 +2034,20 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
       .readToSingleInt()
   }
 
-  fun getMessageCountForThread(threadId: Long): Int {
+  @JvmOverloads
+  fun getMessageCountForThread(threadId: Long, tagFilter: String? = null): Int {
+    var where = "$THREAD_ID = $threadId AND $STORY_TYPE = 0 AND $PARENT_STORY_ID <= 0 AND $SCHEDULED_DATE = -1 AND $LATEST_REVISION_ID IS NULL AND $COLLAPSED_STATE != ${CollapsedState.COLLAPSED.id}"
+    val args: Array<Any> = if (tagFilter != null) {
+      where += " AND $TAG_FILTER_SUBQUERY"
+      arrayOf(tagFilter)
+    } else {
+      emptyArray()
+    }
+
     return readableDatabase
       .select("COUNT(*)")
       .from("$TABLE_NAME INDEXED BY $INDEX_THREAD_COUNT")
-      .where("$THREAD_ID = $threadId AND $STORY_TYPE = 0 AND $PARENT_STORY_ID <= 0 AND $SCHEDULED_DATE = -1 AND $LATEST_REVISION_ID IS NULL AND $COLLAPSED_STATE != ${CollapsedState.COLLAPSED.id}")
+      .where(where, *args)
       .run()
       .readToSingleInt()
   }
@@ -6271,7 +6291,7 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
    * A cursor containing all of the messages in a given thread, in the proper order, respecting offset/limit.
    * This does *not* have attachments in it. Use [filterCollapsed] to exclude collapsed events.
    */
-  fun getConversation(threadId: Long, offset: Long = 0, limit: Long = 0, dateReceiveOrderBy: String = "DESC", filterCollapsed: Boolean = false): Cursor {
+  fun getConversation(threadId: Long, offset: Long = 0, limit: Long = 0, dateReceiveOrderBy: String = "DESC", filterCollapsed: Boolean = false, tagFilter: String? = null): Cursor {
     val limitStr: String = if (limit > 0 || offset > 0) "$offset, $limit" else ""
 
     var query = "$THREAD_ID = ? AND $STORY_TYPE = ? AND $PARENT_STORY_ID <= ? AND $SCHEDULED_DATE = ? AND $LATEST_REVISION_ID IS NULL"
@@ -6280,6 +6300,11 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     if (filterCollapsed) {
       query += " AND $COLLAPSED_STATE != ?"
       args.add(CollapsedState.COLLAPSED.id.toString())
+    }
+
+    if (tagFilter != null) {
+      query += " AND $TAG_FILTER_SUBQUERY"
+      args.add(tagFilter)
     }
 
     return readableDatabase

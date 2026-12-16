@@ -84,6 +84,16 @@ class ChatsSettingsScreenTest {
   }
 
   @Test
+  fun givenBluetoothMicOff_whenToggleClicked_thenIExpectBluetoothMicOnEvent() {
+    setContent(createState(useBluetoothMicForRecording = false))
+
+    scrollTo(ChatsSettingsTestTags.ROW_USE_BLUETOOTH_MIC)
+    composeTestRule.onNodeWithTag(ChatsSettingsTestTags.ROW_USE_BLUETOOTH_MIC).performClick()
+
+    assertThat(events).contains(ChatsSettingsEvents.UseBluetoothMicForRecordingChanged(true))
+  }
+
+  @Test
   fun givenKeepMutedChatsArchivedOff_whenToggleClicked_thenIExpectKeepMutedChatsArchivedOnEvent() {
     setContent(createState(keepMutedChatsArchived = false))
 
@@ -292,7 +302,8 @@ class ChatsSettingsScreenTest {
     isPlaintextExportEnabled: Boolean = true,
     plaintextExportProgress: BackupCreationProgress = BackupCreationProgress.Idle,
     chatExportState: ChatExportState = ChatExportState.None,
-    shouldAutoplayStickersAndGifs: Boolean = false
+    shouldAutoplayStickersAndGifs: Boolean = false,
+    useBluetoothMicForRecording: Boolean = false
   ): ChatsSettingsState {
     return ChatsSettingsState(
       generateLinkPreviews = generateLinkPreviews,
@@ -307,7 +318,8 @@ class ChatsSettingsScreenTest {
       isPlaintextExportEnabled = isPlaintextExportEnabled,
       plaintextExportProgress = plaintextExportProgress,
       chatExportState = chatExportState,
-      shouldAutoplayStickersAndGifs = shouldAutoplayStickersAndGifs
+      shouldAutoplayStickersAndGifs = shouldAutoplayStickersAndGifs,
+      useBluetoothMicForRecording = useBluetoothMicForRecording
     )
   }
 }

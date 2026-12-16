@@ -79,6 +79,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
   val pollTable: PollTables = PollTables(context, this)
   val lastResortKeyTuples: LastResortKeyTupleTable = LastResortKeyTupleTable(context, this)
   val attachmentMetadataTable: AttachmentMetadataTable = AttachmentMetadataTable(context, this)
+  val messageTagsTable: MessageTagsTable = MessageTagsTable(context, this)
 
   override fun onOpen(db: net.zetetic.database.sqlcipher.SQLiteDatabase) {
     db.setForeignKeyConstraintsEnabled(true)
@@ -137,6 +138,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     db.execSQL(BackupMediaSnapshotTable.CREATE_TABLE)
     db.execSQL(LastResortKeyTupleTable.CREATE_TABLE)
     db.execSQL(AttachmentMetadataTable.CREATE_TABLE)
+    executeStatements(db, MessageTagsTable.CREATE_TABLES)
 
     executeStatements(db, RecipientTable.CREATE_INDEXS)
     executeStatements(db, MessageTable.CREATE_INDEXS)
@@ -162,6 +164,7 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     executeStatements(db, NameCollisionTables.CREATE_INDEXES)
     executeStatements(db, BackupMediaSnapshotTable.CREATE_INDEXES)
     executeStatements(db, PollTables.CREATE_INDEXES)
+    executeStatements(db, MessageTagsTable.CREATE_INDEXES)
 
     executeStatements(db, MessageSendLogTables.CREATE_TRIGGERS)
 
@@ -424,6 +427,11 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     @get:JvmName("mentions")
     val mentions: MentionTable
       get() = instance!!.mentionTable
+
+    @get:JvmStatic
+    @get:JvmName("messageTags")
+    val messageTags: MessageTagsTable
+      get() = instance!!.messageTagsTable
 
     @get:JvmStatic
     @get:JvmName("messages")

@@ -123,6 +123,9 @@ class CameraScreenViewModel : ViewModel() {
   private var imageCapture: ImageCapture? = null
   private var videoCapture: VideoCapture<Recorder>? = null
   private var recording: Recording? = null
+
+  /** True while a recording is capturing from a Bluetooth microphone that this view model routed itself. */
+  private var bluetoothMicConnected: Boolean = false
   private var captureMode: CameraCaptureMode = CameraCaptureMode.ImageOnly
   private var brightnessBeforeFlash: Float = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
   private var brightnessWindow: WeakReference<Window>? = null
@@ -344,11 +347,12 @@ class CameraScreenViewModel : ViewModel() {
    * Start video recording.
    * If flash is enabled, turns on the torch for the duration of the recording.
    *
+   * When the user has asked for it, a connected Bluetooth microphone is routed in before the recorder starts so that
+   * the message captures the headset's audio.
+   *
    * @param isRecordingLocked Whether the recording runs until [stopRecording] rather than for only as long as the
    *   caller's gesture. Cleared alongside [CameraScreenState.isRecording] so it cannot outlive the recording.
    */
-  @androidx.annotation.OptIn(markerClass = [androidx.camera.core.ExperimentalGetImage::class])
-  @SuppressLint("MissingPermission", "RestrictedApi", "NewApi")
   fun startRecording(
     context: Context,
     output: VideoOutput,
@@ -357,6 +361,27 @@ class CameraScreenViewModel : ViewModel() {
   ) {
     val capture = videoCapture ?: rebindForVideoCapture() ?: return
 
+    if (CameraDependencies.isBluetoothMicForRecordingEnabled()) {
+      Log.i(TAG, "Routing video recording audio through a Bluetooth microphone.")
+      CameraDependencies.connectBluetoothMicrophoneForRecording { connected ->
+        Log.i(TAG, "Bluetooth microphone routing finished. connected: $connected")
+        bluetoothMicConnected = connected
+        startRecordingInternal(context, capture, output, isRecordingLocked, onVideoCaptured)
+      }
+    } else {
+      startRecordingInternal(context, capture, output, isRecordingLocked, onVideoCaptured)
+    }
+  }
+
+  @androidx.annotation.OptIn(markerClass = [androidx.camera.core.ExperimentalGetImage::class])
+  @SuppressLint("MissingPermission", "RestrictedApi", "NewApi")
+  private fun startRecordingInternal(
+    context: Context,
+    capture: VideoCapture<Recorder>,
+    output: VideoOutput,
+    isRecordingLocked: Boolean,
+    onVideoCaptured: (VideoCaptureResult) -> Unit
+  ) {
     recordingStartZoomRatio = _state.value.zoomRatio
 
     val enableTorch = _state.value.flashMode == FlashMode.On &&
@@ -443,6 +468,11 @@ class CameraScreenViewModel : ViewModel() {
 
             stopRecordingTimer()
 
+            if (bluetoothMicConnected) {
+              CameraDependencies.disconnectBluetoothMicrophoneForRecording()
+              bluetoothMicConnected = false
+            }
+
             // Clear recording
             recording = null
 
@@ -524,6 +554,12 @@ class CameraScreenViewModel : ViewModel() {
   override fun onCleared() {
     super.onCleared()
     stopRecording()
+
+    if (bluetoothMicConnected) {
+      CameraDependencies.disconnectBluetoothMicrophoneForRecording()
+      bluetoothMicConnected = false
+    }
+
     observedZoomState?.removeObserver(zoomRangeObserver)
     observedZoomState = null
   }

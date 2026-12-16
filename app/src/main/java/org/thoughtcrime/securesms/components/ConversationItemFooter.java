@@ -8,11 +8,13 @@ import android.content.res.TypedArray;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
@@ -33,6 +35,7 @@ import org.thoughtcrime.securesms.conversation.ConversationItemDisplayMode;
 import org.thoughtcrime.securesms.conversation.v2.computed.FormattedDate;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.database.model.MessageRecord;
+import org.thoughtcrime.securesms.database.model.MessageTag;
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.signal.core.ui.permissions.Permissions;
@@ -45,6 +48,7 @@ import org.signal.core.ui.util.ViewUtil;
 import org.thoughtcrime.securesms.util.dualsim.SubscriptionInfoCompat;
 import org.thoughtcrime.securesms.util.dualsim.SubscriptionManagerCompat;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,6 +63,7 @@ public class ConversationItemFooter extends ConstraintLayout {
   private DeliveryStatusView          deliveryStatusView;
   private ImageView                   pinnedView;
   private Stub<ImageView>             starredStub;
+  private LinearLayout                tagsView;
   private int                         iconColor;
   private boolean                     onlyShowSendingStatus;
   private TextView                    audioDuration;
@@ -105,6 +110,7 @@ public class ConversationItemFooter extends ConstraintLayout {
     deliveryStatusView          = findViewById(R.id.footer_delivery_status);
     pinnedView                  = findViewById(R.id.footer_pinned);
     starredStub                 = new Stub<>((ViewStub) findViewById(R.id.footer_starred));
+    tagsView                    = findViewById(R.id.footer_tags);
     audioDuration               = findViewById(R.id.footer_audio_duration);
     revealDot                   = findViewById(R.id.footer_revealed_dot);
     playbackSpeedToggleTextView = findViewById(R.id.footer_audio_playback_speed_toggle);
@@ -474,6 +480,42 @@ public class ConversationItemFooter extends ConstraintLayout {
       starredView.setVisibility(View.VISIBLE);
     } else {
       starredStub.setVisibility(View.GONE);
+    }
+  }
+
+  /**
+   * Renders the message's locally-created tags as small colored circles. Local-only feature.
+   */
+  public void setTags(@NonNull List<MessageTag> tags) {
+    tagsView.removeAllViews();
+
+    if (tags.isEmpty()) {
+      tagsView.setVisibility(View.GONE);
+      return;
+    }
+
+    tagsView.setVisibility(View.VISIBLE);
+
+    int dotSize = ViewUtil.dpToPx(10);
+    int spacing = ViewUtil.dpToPx(3);
+
+    for (int i = 0; i < tags.size(); i++) {
+      MessageTag tag = tags.get(i);
+
+      ImageView dot = new ImageView(getContext());
+      dot.setContentDescription(tag.getName());
+
+      GradientDrawable drawable = new GradientDrawable();
+      drawable.setShape(GradientDrawable.OVAL);
+      drawable.setColor(tag.getColor());
+      dot.setBackground(drawable);
+
+      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dotSize, dotSize);
+      if (i < tags.size() - 1) {
+        params.setMarginEnd(spacing);
+      }
+
+      tagsView.addView(dot, params);
     }
   }
 

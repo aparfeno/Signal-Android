@@ -16,6 +16,7 @@ import org.thoughtcrime.securesms.database.CallTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.Mention
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.database.model.ReactionRecord
 import org.thoughtcrime.securesms.database.model.withAttachments
@@ -68,6 +69,10 @@ object MessageDataFetcher {
 
     val mentionsFuture = executor.submitTimed {
       SignalDatabase.mentions.getMentionsForMessages(messageIds)
+    }
+
+    val tagsFuture = executor.submitTimed {
+      SignalDatabase.messageTags.getTagsForMessages(messageIds)
     }
 
     val hasBeenQuotedFuture = executor.submitTimed {
@@ -146,6 +151,7 @@ object MessageDataFetcher {
     }
 
     val mentionsResult = mentionsFuture.get()
+    val tagsResult = tagsFuture.get()
     val hasBeenQuotedResult = hasBeenQuotedFuture.get()
     val reactionsResult = reactionsFuture.get()
     val attachmentsResult = attachmentsFuture.get()
@@ -163,6 +169,7 @@ object MessageDataFetcher {
 
     return ExtraMessageData(
       mentionsById = mentionsResult.result,
+      tagsById = tagsResult.result,
       hasBeenQuoted = hasBeenQuotedResult.result,
       reactions = reactionsResult.result,
       attachments = attachmentsResult.result,
@@ -246,6 +253,8 @@ object MessageDataFetcher {
     val polls: Map<Long, PollRecord>,
     val sharedContacts: Map<Long, SharedContactPresentation>,
     val memberLabels: Map<RecipientId, MemberLabel>?,
-    val timeLog: String
+    val timeLog: String,
+    /** Locally-created tags, keyed by message id. Local-only feature; never synced. */
+    val tagsById: Map<Long, List<MessageTag>> = emptyMap()
   )
 }
