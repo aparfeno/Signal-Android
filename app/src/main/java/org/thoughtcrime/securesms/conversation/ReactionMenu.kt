@@ -64,9 +64,10 @@ object ReactionMenu {
       val isApplied = appliedTags.contains(tag.name.lowercase(Locale.ROOT))
 
       items += ActionItem(
-        iconRes = if (isApplied) CoreUiR.drawable.symbol_check_circle_24 else R.drawable.symbol_tag_24,
+        iconRes = R.drawable.symbol_tag_24,
         title = tag.name,
         color = tag.color,
+        isChecked = isApplied,
         action = { onAction(ReactionMenuAction.ToggleTag(tag.name)) }
       )
     }

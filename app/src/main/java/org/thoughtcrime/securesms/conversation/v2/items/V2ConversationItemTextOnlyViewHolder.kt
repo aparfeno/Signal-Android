@@ -8,6 +8,7 @@ package org.thoughtcrime.securesms.conversation.v2.items
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -22,6 +23,8 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Observer
@@ -42,6 +45,7 @@ import org.thoughtcrime.securesms.conversation.mutiselect.Multiselectable
 import org.thoughtcrime.securesms.conversation.v2.computed.FormattedDate
 import org.thoughtcrime.securesms.conversation.v2.data.ConversationMessageElement
 import org.thoughtcrime.securesms.database.model.MessageRecord
+import org.thoughtcrime.securesms.database.model.MessageTag
 import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -79,6 +83,9 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
 
     private val footerCorners = Projection.Corners(18f.dp)
     private val transparentChatColors = ChatColors.forColor(ChatColors.Id.NotSet, Color.TRANSPARENT)
+
+    private val TAG_DOT_SIZE = 10.dp
+    private val TAG_DOT_SPACING = 3.dp
   }
 
   private var messageId: Long = Long.MAX_VALUE
@@ -98,7 +105,8 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     binding.deliveryStatus,
     binding.footerBackground,
     binding.footerPinned,
-    binding.footerStarred
+    binding.footerStarred,
+    binding.footerTags
   )
 
   override val reactionsView: View = binding.reactions
@@ -266,6 +274,7 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     presentFooterBackground()
     presentFooterPinned()
     presentFooterStarred()
+    presentFooterTags()
     presentStarredSource()
     presentFooterExpiry()
     presentFooterEndPadding()
@@ -540,6 +549,41 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     val starred = binding.footerStarred
     starred.setColorFilter(themeDelegate.getFooterForegroundColor(conversationMessage), PorterDuff.Mode.SRC_IN)
     starred.visible = conversationMessage.messageRecord.isStarred
+  }
+
+  private fun presentFooterTags() {
+    val container = binding.footerTags
+    val tags = conversationMessage.tags
+
+    container.removeAllViews()
+
+    if (tags.isEmpty()) {
+      container.visible = false
+      return
+    }
+
+    container.visible = true
+
+    tags.forEachIndexed { index, tag ->
+      val dot = ImageView(context).apply {
+        contentDescription = tag.name
+        background = createTagDotDrawable(tag.color)
+      }
+
+      val layoutParams = LinearLayout.LayoutParams(TAG_DOT_SIZE, TAG_DOT_SIZE)
+      if (index < tags.lastIndex) {
+        layoutParams.marginEnd = TAG_DOT_SPACING
+      }
+
+      container.addView(dot, layoutParams)
+    }
+  }
+
+  private fun createTagDotDrawable(color: Int): GradientDrawable {
+    return GradientDrawable().apply {
+      shape = GradientDrawable.OVAL
+      setColor(color)
+    }
   }
 
   private fun presentStarredSource() {
@@ -857,7 +901,7 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
   }
 
   private fun isForcedFooter(): Boolean {
-    return conversationMessage.messageRecord.isEditMessage || conversationMessage.messageRecord.expiresIn > 0L || conversationMessage.messageRecord.pinnedUntil > 0 || conversationMessage.messageRecord.isStarred
+    return conversationMessage.messageRecord.isEditMessage || conversationMessage.messageRecord.expiresIn > 0L || conversationMessage.messageRecord.pinnedUntil > 0 || conversationMessage.messageRecord.isStarred || conversationMessage.tags.isNotEmpty()
   }
 
   private inner class ReactionMeasureListener : V2ConversationItemLayout.OnMeasureListener {

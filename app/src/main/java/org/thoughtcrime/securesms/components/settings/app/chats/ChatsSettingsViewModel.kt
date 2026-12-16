@@ -18,8 +18,6 @@ import org.signal.core.util.concurrent.SignalDispatchers
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.backup.toBackupCreationProgress
 
-class ChatsSettingsViewModel : EventDrivenViewModel<ChatsSettingsEvents>(TAG) {
-
   companion object {
     private val TAG = Log.tag(ChatsSettingsViewModel::class)
   }

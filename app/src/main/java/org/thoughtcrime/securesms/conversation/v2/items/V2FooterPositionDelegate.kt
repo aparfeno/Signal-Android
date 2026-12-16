@@ -38,7 +38,8 @@ class V2FooterPositionDelegate private constructor(
       binding.footerExpiry,
       binding.footerSpace,
       binding.footerPinned,
-      binding.footerStarred
+      binding.footerStarred,
+      binding.footerTags
     ),
     binding.bodyWrapper,
     binding.body,
@@ -53,7 +54,8 @@ class V2FooterPositionDelegate private constructor(
       binding.textBridge.deliveryStatus,
       binding.textBridge.footerExpiry,
       binding.textBridge.footerSpace,
-      binding.textBridge.footerPinned
+      binding.textBridge.footerPinned,
+      binding.textBridge.footerTags
     ),
     binding.textBridge.bodyWrapper,
     binding.textBridge.body,

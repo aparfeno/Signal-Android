@@ -2055,6 +2055,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       ConversationItemFooter activeFooter = getActiveFooter(current);
       activeFooter.setVisibility(VISIBLE);
       activeFooter.setMessageRecord(current, locale, displayMode);
+      activeFooter.setTags(conversationMessage.getTags());
 
       if (MessageRecordUtil.isEditMessage(current)) {
         activeFooter.getDateView().setOnClickListener(v -> {
@@ -2148,7 +2149,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   }
 
   private boolean forceFooter(@NonNull MessageRecord messageRecord) {
-    return hasAudio(messageRecord) || MessageRecordUtil.isEditMessage(messageRecord) || displayMode == ConversationItemDisplayMode.EditHistory.INSTANCE || messageRecord.getPinnedUntil() > 0 || messageRecord.isStarred();
+    return hasAudio(messageRecord) || MessageRecordUtil.isEditMessage(messageRecord) || displayMode == ConversationItemDisplayMode.EditHistory.INSTANCE || messageRecord.getPinnedUntil() > 0 || messageRecord.isStarred() || !conversationMessage.getTags().isEmpty();
   }
 
   private boolean forceGroupHeader(@NonNull MessageRecord messageRecord) {

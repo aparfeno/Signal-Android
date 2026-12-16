@@ -16,5 +16,6 @@ data class ActionItem @JvmOverloads constructor(
   val title: CharSequence,
   @ColorRes val tintRes: Int = CoreUiR.color.signal_colorOnSurface,
   @ColorInt val color: Int? = null,
+  val isChecked: Boolean? = null,
   val action: Runnable
 )

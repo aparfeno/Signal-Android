@@ -56,7 +56,7 @@ This is deliberate — it is a personal organisation aid, not a social feature. 
 ### Applying tags to one message
 
 1. Long-press a message. The emoji strip and the message menu float over the thread.
-2. The **tag rows come first** in that menu: one per tag the user has created, each drawn as a chip in the tag's own color. A tag the message already carries shows a checkmark instead of the tag glyph.
+2. The **tag rows come first** in that menu: one per tag the user has created, each drawn as a chip in the tag's own color, with a checkbox to its left. The checkbox is checked when the message already carries the tag.
 3. Tapping a tag row applies it. Tapping the same row again removes it — the row is a toggle.
 4. The row after them is **New tag**. It asks for a name, creates the tag with a random color, and applies it straight away.
 
@@ -116,7 +116,7 @@ The color is shown in three places:
 | Where | How |
 |---|---|
 | Message bubble | A filled rounded chip behind the tag name |
-| Long-press menu | The tag row's icon is drawn as a rounded chip in the tag color, with the glyph inside in white |
+| Long-press menu | The tag row's icon is drawn as a rounded chip in the tag color, with the glyph inside in white; a checkbox to the left shows whether the tag is applied |
 | Filter-by-tag picker | A colored `●` prefix on each row, via a `ForegroundColorSpan` |
 
 ### Settings → Chats → Tags

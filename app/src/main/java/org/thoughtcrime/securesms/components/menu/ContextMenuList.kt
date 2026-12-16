@@ -3,6 +3,7 @@ package org.thoughtcrime.securesms.components.menu
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -14,6 +15,7 @@ import org.thoughtcrime.securesms.util.adapter.mapping.LayoutFactory
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingAdapter
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingModel
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingViewHolder
+import org.thoughtcrime.securesms.util.visible
 
 /**
  * Handles the setup and display of actions shown in a context menu.
@@ -75,6 +77,7 @@ class ContextMenuList(recyclerView: RecyclerView, onItemClick: () -> Unit) {
   ) : MappingViewHolder<DisplayItem>(itemView) {
     val icon: ImageView = itemView.findViewById(R.id.signal_context_menu_item_icon)
     val title: TextView = itemView.findViewById(R.id.signal_context_menu_item_title)
+    val checkbox: CheckBox = itemView.findViewById(R.id.signal_context_menu_item_checkbox)
 
     override fun bind(model: DisplayItem) {
       icon.setImageResource(model.item.iconRes)
@@ -86,6 +89,14 @@ class ContextMenuList(recyclerView: RecyclerView, onItemClick: () -> Unit) {
 
       val tintColor = ContextCompat.getColor(context, model.item.tintRes)
       title.setTextColor(tintColor)
+
+      // A local tag row shows a checkbox to its left; it is checked when the tag is applied.
+      // Hidden (with no leading space) for ordinary actions, and reset on recycle.
+      val isChecked = model.item.isChecked
+      checkbox.visible = isChecked != null
+      if (isChecked != null) {
+        checkbox.isChecked = isChecked
+      }
 
       // A local tag row carries its color, and is drawn as a chip rather than a plain glyph. Both
       // are cleared explicitly, because this holder is recycled between tag and non-tag rows.
