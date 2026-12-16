@@ -338,6 +338,8 @@ public class ThumbnailView extends FrameLayout {
     requestManager.clear(image);
     requestManager.clear(blurHash);
 
+    image.setScaleX(1f);
+    blurHash.setScaleX(1f);
     image.setImageDrawable(drawable);
     blurHash.setImageDrawable(null);
   }
@@ -346,7 +348,14 @@ public class ThumbnailView extends FrameLayout {
   public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull Slide slide,
                                                     boolean showControls, boolean isPreview)
   {
-    return setImageResource(requestManager, slide, showControls, isPreview, 0, 0, Color.TRANSPARENT);
+    return setImageResource(requestManager, slide, showControls, isPreview, false);
+  }
+
+  @UiThread
+  public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull Slide slide,
+                                                    boolean showControls, boolean isPreview, boolean mirror)
+  {
+    return setImageResource(requestManager, slide, showControls, isPreview, 0, 0, Color.TRANSPARENT, mirror);
   }
 
   @UiThread
@@ -354,6 +363,25 @@ public class ThumbnailView extends FrameLayout {
                                                     boolean showControls, boolean isPreview,
                                                     int naturalWidth, int naturalHeight, @ColorInt int missingBackgroundColor)
   {
+    return setImageResource(requestManager, slide, showControls, isPreview, naturalWidth, naturalHeight, missingBackgroundColor, false);
+  }
+
+  @UiThread
+  public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull Slide slide,
+                                                    boolean showControls, boolean isPreview,
+                                                    int naturalWidth, int naturalHeight, @ColorInt int missingBackgroundColor,
+                                                    boolean mirror)
+  {
+    Attachment slideAttachment = slide.asAttachment();
+    boolean mirrored = mirror &&
+                       slideAttachment instanceof DatabaseAttachment &&
+                       ((DatabaseAttachment) slideAttachment).mirrored &&
+                       MediaUtil.isImageType(slide.getContentType()) &&
+                       !slide.hasSticker();
+    float scaleX = mirrored ? -1f : 1f;
+    image.setScaleX(scaleX);
+    blurHash.setScaleX(scaleX);
+
     if (slide.asAttachment().isPermanentlyFailed()) {
       this.slide = slide;
 
@@ -427,7 +455,6 @@ public class ThumbnailView extends FrameLayout {
       return new SettableFuture<>(false);
     }
 
-    Attachment slideAttachment = slide.asAttachment();
     String     id;
     if (slideAttachment instanceof DatabaseAttachment) {
       DatabaseAttachment dbAttachment = (DatabaseAttachment) slideAttachment;
@@ -525,6 +552,9 @@ public class ThumbnailView extends FrameLayout {
   public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull Uri uri, int width, int height, boolean animate, @Nullable ThumbnailRequestListener listener) {
     SettableFuture<Boolean> future = new SettableFuture<>();
 
+    image.setScaleX(1f);
+    blurHash.setScaleX(1f);
+
     transferControlViewStub.setVisibility(View.GONE);
 
     Object glideModel = uri;
@@ -561,6 +591,9 @@ public class ThumbnailView extends FrameLayout {
 
   public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull StoryTextPostModel model, int width, int height) {
     SettableFuture<Boolean> future = new SettableFuture<>();
+
+    image.setScaleX(1f);
+    blurHash.setScaleX(1f);
 
     transferControlViewStub.setVisibility(View.GONE);
 
@@ -701,6 +734,7 @@ public class ThumbnailView extends FrameLayout {
 
   public void clear(RequestManager requestManager) {
     requestManager.clear(image);
+    image.setScaleX(1f);
     image.setImageDrawable(null);
 
     if (transferControlViewStub.resolved()) {
@@ -708,6 +742,7 @@ public class ThumbnailView extends FrameLayout {
     }
 
     requestManager.clear(blurHash);
+    blurHash.setScaleX(1f);
     blurHash.setImageDrawable(null);
 
     slide = null;

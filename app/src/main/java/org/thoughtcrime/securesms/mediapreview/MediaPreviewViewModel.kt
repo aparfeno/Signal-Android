@@ -80,19 +80,24 @@ class MediaPreviewViewModel : ViewModel() {
             }
             acc
           }
+          val mirroredAttachmentIds = result.records.mapNotNull { record ->
+            record.attachment?.takeIf { it.mirrored }?.attachmentId
+          }.toSet()
           if (oldState.leftIsRecent) {
             oldState.copy(
               position = result.initialPosition,
               mediaRecords = result.records,
               albums = albums,
-              loadState = MediaPreviewState.LoadState.DATA_LOADED
+              loadState = MediaPreviewState.LoadState.DATA_LOADED,
+              mirroredAttachmentIds = mirroredAttachmentIds
             )
           } else {
             oldState.copy(
               position = result.records.size - result.initialPosition - 1,
               mediaRecords = result.records.reversed(),
               albums = albums.mapValues { it.value.reversed() },
-              loadState = MediaPreviewState.LoadState.DATA_LOADED
+              loadState = MediaPreviewState.LoadState.DATA_LOADED,
+              mirroredAttachmentIds = mirroredAttachmentIds
             )
           }
         }
@@ -139,6 +144,23 @@ class MediaPreviewViewModel : ViewModel() {
   fun setMediaReady() {
     store.update { oldState ->
       oldState.copy(loadState = MediaPreviewState.LoadState.MEDIA_READY)
+    }
+  }
+
+  fun toggleMirrored(attachmentId: AttachmentId) {
+    val mirrored = !store.state.mirroredAttachmentIds.contains(attachmentId)
+
+    store.update { oldState ->
+      val updatedIds = if (mirrored) {
+        oldState.mirroredAttachmentIds + attachmentId
+      } else {
+        oldState.mirroredAttachmentIds - attachmentId
+      }
+      oldState.copy(mirroredAttachmentIds = updatedIds)
+    }
+
+    SignalExecutors.BOUNDED.execute {
+      SignalDatabase.attachments.setMirrored(attachmentId, mirrored)
     }
   }
 

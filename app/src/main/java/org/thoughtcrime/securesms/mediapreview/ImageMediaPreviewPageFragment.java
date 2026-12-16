@@ -12,15 +12,18 @@ import androidx.lifecycle.ViewModelProvider;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.RequestManager;
 
+import org.signal.core.models.database.AttachmentId;
+import org.signal.core.util.concurrent.LifecycleDisposable;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.components.ZoomingImageView;
-import org.signal.core.util.concurrent.LifecycleDisposable;
+import org.thoughtcrime.securesms.mms.PartUriParser;
 import org.thoughtcrime.securesms.util.MediaUtil;
 
 public final class ImageMediaPreviewPageFragment extends MediaPreviewPageFragment {
 
   private MediaPreviewPlayerControlView bottomBarControlView;
   private ZoomingImageView              zoomingImageView;
+  private AttachmentId                  attachmentId;
 
   private MediaPreviewViewModel viewModel;
   private LifecycleDisposable   lifecycleDisposable;
@@ -43,6 +46,7 @@ public final class ImageMediaPreviewPageFragment extends MediaPreviewPageFragmen
     zoomingImageView    = view.findViewById(R.id.zooming_image_view);
     viewModel           = new ViewModelProvider(requireActivity()).get(MediaPreviewViewModel.class);
     lifecycleDisposable = new LifecycleDisposable();
+    attachmentId        = new PartUriParser(uri).getPartId();
 
     lifecycleDisposable.bindTo(getViewLifecycleOwner());
 
@@ -61,6 +65,7 @@ public final class ImageMediaPreviewPageFragment extends MediaPreviewPageFragmen
     lifecycleDisposable.add(viewModel.getState().distinctUntilChanged().subscribe(state -> {
       if (zoomingImageView != null) {
         zoomingImageView.setAlpha(state.isInSharedAnimation() ? 0f : 1f);
+        zoomingImageView.setMirrored(attachmentId != null && state.getMirroredAttachmentIds().contains(attachmentId));
       }
     }));
 

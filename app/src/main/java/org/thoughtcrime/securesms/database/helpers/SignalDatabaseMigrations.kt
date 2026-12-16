@@ -184,6 +184,7 @@ import org.thoughtcrime.securesms.database.helpers.migration.V328_AddSharedNameT
 import org.thoughtcrime.securesms.database.helpers.migration.V329_AddStickerFavoriteColumns
 import org.thoughtcrime.securesms.database.helpers.migration.V330_AddMessageTagsTables
 import org.thoughtcrime.securesms.database.helpers.migration.V331_AddMessageTagColors
+import org.thoughtcrime.securesms.database.helpers.migration.V332_AddMirroredColumnToAttachmentTable
 import org.thoughtcrime.securesms.database.SQLiteDatabase as SignalSqliteDatabase
 
 /**
@@ -375,10 +376,11 @@ object SignalDatabaseMigrations {
     328 to V328_AddSharedNameToRecipientTable,
     329 to V329_AddStickerFavoriteColumns,
     330 to V330_AddMessageTagsTables,
-    331 to V331_AddMessageTagColors
+    331 to V331_AddMessageTagColors,
+    332 to V332_AddMirroredColumnToAttachmentTable
   )
 
-  const val DATABASE_VERSION = 331
+  const val DATABASE_VERSION = 332
 
   @JvmStatic
   fun migrate(context: Application, db: SignalSqliteDatabase, oldVersion: Int, newVersion: Int) {

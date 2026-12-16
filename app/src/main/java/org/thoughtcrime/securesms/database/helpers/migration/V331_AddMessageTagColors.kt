@@ -26,6 +26,11 @@ object V331_AddMessageTagColors : SignalDatabaseMigration {
   private const val COLOR = MessageTagsTable.COLOR
 
   override fun migrate(context: Application, db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+    val hasColor = db.rawQuery("PRAGMA table_info($TAG_TABLE)").readToList { cursor -> cursor.getString(1) }.contains(COLOR)
+    if (hasColor) {
+      return
+    }
+
     db.execSQL("ALTER TABLE $TAG_TABLE ADD COLUMN $COLOR INTEGER NOT NULL DEFAULT ${MessageTag.DEFAULT_COLOR}")
 
     val tagIds = db.rawQuery("SELECT $ID FROM $TAG_TABLE").readToList { cursor -> cursor.requireLong(ID) }

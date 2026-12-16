@@ -141,7 +141,8 @@ class MediaPreviewFragment :
               t1.allMediaInAlbumRail == t2.allMediaInAlbumRail &&
               t1.leftIsRecent == t2.leftIsRecent &&
               t1.albums == t2.albums &&
-              t1.messageBodies == t2.messageBodies
+              t1.messageBodies == t2.messageBodies &&
+              t1.mirroredAttachmentIds == t2.mirroredAttachmentIds
             )
         }
         .observeOn(AndroidSchedulers.mainThread())
@@ -250,7 +251,7 @@ class MediaPreviewFragment :
 
     val currentItem: MediaTable.MediaRecord = currentState.mediaRecords[currentPosition]
     bindTextViews(currentItem, currentState.showThread, currentState.messageBodies)
-    bindMenuItems(currentItem)
+    bindMenuItems(currentItem, currentState)
   }
 
   /**
@@ -275,7 +276,7 @@ class MediaPreviewFragment :
     }
 
     bindTextViews(currentItem, currentState.showThread, currentState.messageBodies)
-    bindMenuItems(currentItem)
+    bindMenuItems(currentItem, currentState)
     tryBindMediaPreviewPlaybackControls(currentItem, currentPosition)
 
     val albumThumbnailMedia: List<Media> = if (currentState.allMediaInAlbumRail) {
@@ -360,16 +361,25 @@ class MediaPreviewFragment :
     return ((height - binding.toolbar.height - binding.mediaPreviewPlaybackControls.height) * EXPANDED_CAPTION_HEIGHT_PERCENT).roundToInt()
   }
 
-  private fun bindMenuItems(currentItem: MediaTable.MediaRecord) {
+  private fun bindMenuItems(currentItem: MediaTable.MediaRecord, currentState: MediaPreviewState) {
     val menu: Menu = binding.toolbar.menu
     if (currentItem.threadId == MediaIntentFactory.NOT_IN_A_THREAD.toLong()) {
       menu.findItem(R.id.delete).isVisible = false
+    }
+
+    val attachmentId = (currentItem.attachment as? DatabaseAttachment)?.attachmentId
+    val canMirror = attachmentId != null && MediaUtil.isImageType(currentItem.contentType)
+    menu.findItem(R.id.mirror).apply {
+      isVisible = canMirror
+      isCheckable = true
+      isChecked = canMirror && attachmentId in currentState.mirroredAttachmentIds
     }
 
     binding.toolbar.setOnMenuItemClickListener {
       when (it.itemId) {
         R.id.edit -> editMediaItem(currentItem)
         R.id.save -> saveToDisk(currentItem)
+        R.id.mirror -> attachmentId?.let { id -> viewModel.toggleMirrored(id) }
         R.id.delete -> deleteMedia(currentItem)
         android.R.id.home -> requireActivity().finish()
         else -> return@setOnMenuItemClickListener false

@@ -57,6 +57,7 @@ public class ZoomingImageView extends FrameLayout {
   private final SubsamplingScaleImageView subsamplingImageView;
 
   private @Nullable OnGainmapDetectedListener gainmapDetectedListener;
+  private boolean mirrored;
 
   public ZoomingImageView(Context context) {
     this(context, null);
@@ -101,8 +102,22 @@ public class ZoomingImageView extends FrameLayout {
     void onGainmapDetected();
   }
 
+  /** Flips the displayed image horizontally without modifying the underlying file. */
+  public void setMirrored(boolean mirrored) {
+    this.mirrored = mirrored;
+    applyMirrored();
+  }
+
+  private void applyMirrored() {
+    float scaleX = mirrored ? -1f : 1f;
+    gifView.setScaleX(scaleX);
+    subsamplingImageView.setScaleX(scaleX);
+  }
+
   @SuppressLint("StaticFieldLeak")
   public void setImageUri(@NonNull RequestManager requestManager, @NonNull Uri uri, @NonNull String contentType, @NonNull Runnable onMediaReady) {
+    applyMirrored();
+
     if (MediaUtil.isGif(contentType)) {
       Log.i(TAG, "Loading in gif image view...");
       setImageViewUri(requestManager, uri, onMediaReady);

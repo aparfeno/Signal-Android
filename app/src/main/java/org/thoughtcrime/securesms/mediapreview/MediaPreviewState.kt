@@ -2,6 +2,7 @@ package org.thoughtcrime.securesms.mediapreview
 
 import android.net.Uri
 import android.text.SpannableString
+import org.signal.core.models.database.AttachmentId
 import org.signal.core.models.media.Media
 import org.thoughtcrime.securesms.database.MediaTable
 
@@ -15,7 +16,8 @@ data class MediaPreviewState(
   val albums: Map<Long, List<Media>> = mapOf(),
   val messageBodies: Map<Long, SpannableString> = mapOf(),
   val isInSharedAnimation: Boolean = true,
-  val hdrCapableUris: Set<Uri> = emptySet()
+  val hdrCapableUris: Set<Uri> = emptySet(),
+  val mirroredAttachmentIds: Set<AttachmentId> = emptySet()
 ) {
   enum class LoadState { INIT, DATA_LOADED, MEDIA_READY }
 

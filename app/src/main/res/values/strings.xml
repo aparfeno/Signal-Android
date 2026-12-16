@@ -4473,6 +4473,7 @@
     <!-- media_preview -->
     <string name="media_preview__save_title">Save</string>
     <string name="media_preview__edit_title">Edit</string>
+    <string name="media_preview__mirror_title">Mirror</string>
 
 
     <!-- media_preview_activity -->
